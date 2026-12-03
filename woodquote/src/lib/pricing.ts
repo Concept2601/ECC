@@ -165,9 +165,18 @@ export function calculateQuote(q: Quote, cat: Catalog, settings: Settings): Quot
   /* ---------------------------------------------------------- boards */
   const piecesByBoard = new Map<string, Piece[]>();
   const joins: (JoinPlan & { qty: number })[] = [];
+  /** sizes no workshop could cut — usually a measurement typed with extra digits */
+  const MAX_MM = 30000;
+  const MAX_PIECES = 100000;
+  const badSize = (p: { length: number; width: number }) => !(p.length > 0 && p.width > 0) || !Number.isFinite(p.length) || !Number.isFinite(p.width) || p.length > MAX_MM || p.width > MAX_MM;
+  entries.forEach((e) => {
+    const odd = e.build.parts.filter(badSize);
+    if (odd.length) warnings.push(`${e.name}: ${odd.length} part(s) have an impossible size (e.g. ${odd[0].name} ${Math.round(odd[0].length)} × ${Math.round(odd[0].width)} mm) — check the measurements; they are left out of the cut list.`);
+  });
   entries.forEach((e, ei) => {
     for (const p of e.build.parts) {
       if (p.kind !== 'board' || !p.materialId) continue;
+      if (badSize(p) || p.qty * e.qty > MAX_PIECES) continue;
       const mat = cat.boards.find((b) => b.id === p.materialId);
       if (!mat) continue;
       const n = p.qty * e.qty;

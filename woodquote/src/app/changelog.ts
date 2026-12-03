@@ -11,6 +11,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '3.2.3',
+    date: '2026-12-03',
+    title: "Fixed: freezing and crashes while entering kitchen measurements",
+    fixed: [
+      "Typing a measurement with extra digits (e.g. 900901902903 instead of 900, when the box already had a number in it) made the app try to cut parts billions of mm long into millions of pieces: the background calculator ran out of memory, the page repeated the work and froze or crashed. Measurement boxes now refuse impossible sizes (the box flashes red and keeps the last good value), the cut list leaves out impossible parts with a clear warning, and a failed background calculation no longer freezes the page",
+      "Windows app: backups and saved files are written without blocking clicks and typing (Documents is often synced by OneDrive and scanned by antivirus)",
+    ],
+  },
+  {
     version: '3.2.2',
     date: '2026-11-20',
     title: "New En-Quote brand: the Folio mark",

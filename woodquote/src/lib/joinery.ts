@@ -69,6 +69,8 @@ export function splitForStock(p: { name: string; role: PartRole | string; length
     if (!best || nL * nW < best.nL * best.nW || (nL * nW === best.nL * best.nW && nW < best.nW)) best = { ...o, nL, nW };
   }
   const b = best!;
+  // an impossible size (e.g. a measurement typed with extra digits) is reported, never cut into millions of pieces
+  if (!Number.isFinite(b.nL * b.nW) || b.nL * b.nW > 40) return null;
   const ls = splitEven(b.l, b.nL);
   const ws = splitEven(b.w, b.nW);
   const pieces: { length: number; width: number }[] = [];

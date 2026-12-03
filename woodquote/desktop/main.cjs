@@ -129,7 +129,7 @@ app.whenReady().then(() => {
     const dir = path.join(os.tmpdir(), 'En-Quote');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, safe);
-    fs.writeFileSync(file, Buffer.from(bytes));
+    await fs.promises.writeFile(file, Buffer.from(bytes));
     const err = await shell.openPath(file);
     return err || file;
   });
@@ -144,9 +144,12 @@ app.whenReady().then(() => {
     const dir = path.join(app.getPath('documents'), 'En-Quote', 'Backups');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, String(name).replace(/[^\w.-]+/g, '_'));
-    fs.writeFileSync(file, String(json));
-    const old = fs.readdirSync(dir).filter((f) => (f.startsWith('En-Quote-') || f.startsWith('WoodQuote-')) && f.endsWith('.json')).sort().reverse().slice(30);
-    for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
+    // written without blocking: this process also routes every click and key press,
+    // and Documents is often synced by OneDrive and scanned by antivirus
+    await fs.promises.writeFile(file, String(json));
+    const names = await fs.promises.readdir(dir);
+    const old = names.filter((f) => (f.startsWith('En-Quote-') || f.startsWith('WoodQuote-')) && f.endsWith('.json')).sort().reverse().slice(30);
+    for (const f of old) await fs.promises.rm(path.join(dir, f), { force: true });
     return file;
   });
 
@@ -155,7 +158,7 @@ app.whenReady().then(() => {
     const dir = path.join(app.getPath('documents'), 'En-Quote', 'Renders');
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, String(name).replace(/[^\w.-]+/g, '_'));
-    fs.writeFileSync(file, Buffer.from(bytes));
+    await fs.promises.writeFile(file, Buffer.from(bytes));
     return file;
   });
   ipcMain.handle('woodquote:show-file', async (_e, file) => shell.showItemInFolder(String(file)));

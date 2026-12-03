@@ -87,6 +87,7 @@ const parseNum = (t: string) => {
 function useNumText(value: number | null, commit: (n: number | null) => void, opts: { min?: number; max?: number; step?: number; nullable?: boolean; delay?: number }) {
   const [text, setText] = useState(fmtNum(value));
   const [hasFocus, setHasFocus] = useState(false);
+  const [bad, setBad] = useState(false);
   const focused = useRef(false);
   const justFocused = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -116,6 +117,13 @@ function useNumText(value: number | null, commit: (n: number | null) => void, op
     }
     // while typing, wait for a value that is already in range (typing 1200 passes 1, 12, 120)
     if (!final && ((opts.min != null && n < opts.min) || (opts.max != null && n > opts.max))) return;
+    // far too big (often digits added onto the old number): refuse it and keep the last good value
+    if (final && opts.max != null && n > opts.max) {
+      setText(fmtNum(last.current));
+      setBad(true);
+      window.setTimeout(() => setBad(false), 1800);
+      return;
+    }
     const v = clamp(n);
     if (v !== last.current) {
       last.current = v;
@@ -178,7 +186,7 @@ function useNumText(value: number | null, commit: (n: number | null) => void, op
     setText((t) => (ch === '=' ? fmtNum(parseNum(t) ?? last.current) : t + ch));
     if (ch === '=') apply(text, true);
   };
-  return { props, hasFocus, append };
+  return { props: { ...props, className: bad ? 'ring-2 ring-red-500' : undefined, title: bad ? `Too big — the most allowed is ${opts.max}` : undefined }, hasFocus, append };
 }
 
 // phones and tablets only: touch-screen laptops have a keyboard with + − × ÷
@@ -199,10 +207,11 @@ function SumKeys({ show, append }: { show: boolean; append: (ch: string) => void
 }
 
 export function NumInput({ value, onChange, min, max, step, suffix, className, placeholder }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; suffix?: string; className?: string; placeholder?: string }) {
-  const { props, hasFocus, append } = useNumText(value, (n) => n != null && onChange(n), { min, max, step });
+  // no box accepts a size no one could build (a slip like 900901902 would otherwise freeze the app)
+  const { props, hasFocus, append } = useNumText(value, (n) => n != null && onChange(n), { min, max: max ?? (suffix === 'mm' ? 60000 : 1000000), step });
   return (
     <div className={`relative ${className ?? ''}`}>
-      <input className="input pr-10" placeholder={placeholder} title="You can type a sum, e.g. 600+18" {...props} />
+      <input placeholder={placeholder} {...props} className={`input pr-10 ${props.className ?? ''}`} title={props.title ?? 'You can type a sum, e.g. 600+18'} />
       <SumKeys show={hasFocus} append={append} />
       {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{suffix}</span>}
     </div>
@@ -211,10 +220,10 @@ export function NumInput({ value, onChange, min, max, step, suffix, className, p
 
 /** Like NumInput, but an empty box means "automatic" (null). */
 export function OptNumInput({ value, onChange, min, max, step, suffix, className, placeholder }: { value: number | null | undefined; onChange: (v: number | null) => void; min?: number; max?: number; step?: number; suffix?: string; className?: string; placeholder?: string }) {
-  const { props, hasFocus, append } = useNumText(value ?? null, onChange, { min, max, step, nullable: true });
+  const { props, hasFocus, append } = useNumText(value ?? null, onChange, { min, max: max ?? (suffix === 'mm' ? 60000 : 1000000), step, nullable: true });
   return (
     <div className={`relative ${className ?? ''}`}>
-      <input className="input pr-10" placeholder={placeholder} title="You can type a sum, e.g. 600+18" {...props} />
+      <input placeholder={placeholder} {...props} className={`input pr-10 ${props.className ?? ''}`} title={props.title ?? 'You can type a sum, e.g. 600+18'} />
       <SumKeys show={hasFocus} append={append} />
       {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">{suffix}</span>}
     </div>

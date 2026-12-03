@@ -48,7 +48,14 @@ function finish(id: number, calc: QuoteCalc | undefined, error?: string) {
   if (!cb) return;
   callbacks.delete(id);
   busy.delete(cb.quoteId);
-  const result = calc ?? (error ? calculateQuote(cb.quote, cb.catalog, cb.settings) : undefined);
+  // if the background calculator failed, keep the last good figures instead of
+  // repeating the same (possibly huge) calculation on the page, which freezes it
+  let result = calc;
+  if (!result && error) {
+    console.warn('Background calculation failed:', error);
+    const last = latest.get(cb.quoteId);
+    if (last) result = { ...last, warnings: [...last.warnings, `The latest change could not be worked out (${error}) — check the last measurement you typed.`] };
+  }
   if (result) {
     remember(cb.quote, cb.catalog, cb.settings, result);
     cb.resolve(result);

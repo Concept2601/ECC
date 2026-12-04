@@ -11,7 +11,7 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
-    version: '3.3.0',
+    version: '3.2.4',
     date: '2026-12-04',
     title: "Counters without cabinets, floating corner cupboards, bar fridges, appliance colours and realistic 3D appliances",
     added: [

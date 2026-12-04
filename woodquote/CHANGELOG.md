@@ -2,7 +2,7 @@
 
 _En-Quote was called WoodQuote by 2601 up to version 2.3._
 
-## 3.3.0 — Counters without cabinets, floating corner cupboards, bar fridges, appliance colours and realistic 3D appliances (2026-12-04)
+## 3.2.4 — Counters without cabinets, floating corner cupboards, bar fridges, appliance colours and realistic 3D appliances (2026-12-04)
 
 ### Added
 - Counter without cabinets: a worktop on its own, held up by the wall (concealed steel brackets), by stone waterfall ends (granite / marble left as is for its look), or cladded on the front and ends in stone, a board, or wall slats. Add it from Island, row, slats… › Counter only, from a group, or from the room palette

@@ -180,7 +180,7 @@ export default function QuoteEditor() {
                     <div className="flex items-start justify-between gap-2">
                       <Link to={link} className="font-bold hover:text-brand-700">
                         {isRun && <span className="chip mr-1 bg-violet-100 text-violet-800">Kitchen</span>}
-                        {isGroup && <span className="chip mr-1 bg-sky-100 text-sky-800">{it.assembly!.pieces.some((p) => p.unit) ? 'Group' : it.assembly!.pieces.some((p) => p.slats) ? 'Wall slats' : 'Appliance'}</span>}
+                        {isGroup && <span className="chip mr-1 bg-sky-100 text-sky-800">{it.assembly!.pieces.some((p) => p.unit) ? 'Group' : it.assembly!.pieces.some((p) => p.counter) ? 'Counter' : it.assembly!.pieces.some((p) => p.slats) ? 'Wall slats' : 'Appliance'}</span>}
                         {it.name}
                       </Link>
                       <div className="text-right">

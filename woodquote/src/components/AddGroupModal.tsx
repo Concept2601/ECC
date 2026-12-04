@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { applianceGroup, ISLAND_SIDES, islandGroup, newAssembly, ROW_PRESETS, rowGroup, slatGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
+import { applianceGroup, counterGroup, ISLAND_SIDES, islandGroup, newAssembly, ROW_PRESETS, rowGroup, slatGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
 import type { Assembly } from '../lib/types';
 import { useStore } from '../store';
 import ApplianceSelect from './ApplianceSelect';
 import { Field, Modal, NumInput, Select } from './ui';
 
-type Mode = 'island' | 'row' | 'slats' | 'custom' | 'appliance';
+type Mode = 'island' | 'row' | 'slats' | 'counter' | 'custom' | 'appliance';
 
 /** Islands (four, two or one side), empty custom groups and loose free-standing appliances. */
 export default function AddGroupModal({ open, onClose, onAdd, initial = 'island' }: { open: boolean; onClose: () => void; onAdd: (g: Assembly) => void; initial?: Mode }) {
@@ -17,12 +17,18 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
   const [row, setRow] = useState<RowPreset>('bic');
   const [rowSize, setRowSize] = useState({ width: 2400, height: 2400 });
   const [slatBoard, setSlatBoard] = useState<string | null>(catalog.boards.find((b) => /walnut|oak/i.test(b.name))?.id ?? catalog.boards[0]?.id ?? null);
+  const [support, setSupport] = useState<'wall' | 'clad' | 'waterfall'>('waterfall');
   const [appl, setAppl] = useState<string | null>(catalog.appliances.find((a) => a.placement !== 'top')?.id ?? null);
   const add = () => {
     let g: Assembly | null = null;
     if (mode === 'island') g = islandGroup({ width: size.width, depth: size.depth, height: size.height, sides, countertopId: top, seatingOverhang: sides === 1 ? size.seating : 0 });
     else if (mode === 'row') g = rowGroup(row, rowSize.width, rowSize.height);
     else if (mode === 'slats') g = slatGroup(rowSize.width, rowSize.height, slatBoard ?? undefined);
+    else if (mode === 'counter') {
+      g = counterGroup(catalog, size.width, Math.min(size.depth, 900), size.height);
+      g.pieces[0].counter!.countertopId = top;
+      g.pieces[0].counter!.support = support;
+    }
     else if (mode === 'custom') g = newAssembly('Custom unit (several cabinets)');
     else {
       const a = catalog.appliances.find((x) => x.id === appl);
@@ -45,6 +51,7 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
           {tab('island', 'Island')}
           {tab('row', 'Cabinet row')}
           {tab('slats', 'Wall slats')}
+          {tab('counter', 'Counter only')}
           {tab('custom', 'Free layout')}
           {tab('appliance', 'Loose appliance')}
         </div>
@@ -119,6 +126,32 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
             </div>
             <Field label="Slat board">
               <Select value={slatBoard} onChange={setSlatBoard} options={catalog.boards.map((b) => ({ value: b.id, label: b.name }))} />
+            </Field>
+          </>
+        )}
+        {mode === 'counter' && (
+          <>
+            <p className="text-xs text-stone-500">A worktop with no cabinets under it — a bar, a serving counter or a desk.</p>
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="Length">
+                <NumInput value={size.width} min={200} suffix="mm" onChange={(v) => setSize({ ...size, width: v })} />
+              </Field>
+              <Field label="Depth">
+                <NumInput value={Math.min(size.depth, 900)} min={100} suffix="mm" onChange={(v) => setSize({ ...size, depth: v })} />
+              </Field>
+              <Field label="Height">
+                <NumInput value={size.height} min={100} suffix="mm" onChange={(v) => setSize({ ...size, height: v })} />
+              </Field>
+            </div>
+            <Field label="Top">
+              <Select value={top} onChange={setTop} options={catalog.countertops.map((t) => ({ value: t.id, label: t.name }))} />
+            </Field>
+            <Field label="Held up by">
+              <select className="input" value={support} onChange={(e) => setSupport(e.target.value as 'wall' | 'clad' | 'waterfall')}>
+                <option value="waterfall">Stone ends to the floor (granite / marble as it is)</option>
+                <option value="clad">Cladded below – slats, marble, granite or board</option>
+                <option value="wall">Fixed to the wall on brackets</option>
+              </select>
             </Field>
           </>
         )}

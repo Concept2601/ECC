@@ -11,15 +11,84 @@ import { Calculating, Card, confirmAction, Field, NumInput, PageHeader, Select, 
 import Viewer3D from '../components/Viewer3D';
 import { usePageShortcuts } from '../app/shortcuts';
 import { useMoney, useQuoteCalc } from '../hooks';
-import { appliancePiece, assemblyBounds, FACINGS, slatCount, slatPiece, ISLAND_SIDES, islandGroup, nextSpot, pieceCentre, pieceFootprint, pieceName, pieceRect, setFacing, snapPiece, syncAssembly, turn, unitPiece, isStandardAppliance, pieceAppliance, wallPanelPiece } from '../lib/assembly';
+import { appliancePiece, assemblyBounds, FACINGS, slatCount, slatPiece, ISLAND_SIDES, islandGroup, nextSpot, pieceCentre, pieceFootprint, pieceName, pieceRect, setFacing, snapPiece, syncAssembly, turn, unitPiece, isStandardAppliance, pieceAppliance, wallPanelPiece, counterPiece } from '../lib/assembly';
 import { createUnit, PRODUCT_LABELS, QUICK_TYPES, retypeUnit } from '../lib/presets';
-import type { Assembly, AssemblyPiece, Catalog, ProductType, SlatWall } from '../lib/types';
+import type { Assembly, AssemblyPiece, Catalog, ProductType, SlatWall, CounterOnly } from '../lib/types';
 import { deepClone, uid } from '../lib/util';
 import { useStore } from '../store';
 
 type P = [number, number];
 
 /** Settings for wall slats: size, slat width and gap, board and an optional backing board. */
+/** Counter with no cabinets: size, top, and what holds it up. */
+function CounterFields({ c, catalog, up }: { c: CounterOnly; catalog: Catalog; up: (fn: (c: CounterOnly) => void) => void }) {
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Length">
+          <NumInput value={c.width} min={200} suffix="mm" onChange={(v) => up((x) => (x.width = v))} />
+        </Field>
+        <Field label="Depth">
+          <NumInput value={c.depth} min={100} suffix="mm" onChange={(v) => up((x) => (x.depth = v))} />
+        </Field>
+        <Field label="Height (top)">
+          <NumInput value={c.height} min={100} suffix="mm" onChange={(v) => up((x) => (x.height = v))} />
+        </Field>
+      </div>
+      <Field label="Counter top">
+        <Select value={c.countertopId} onChange={(v) => up((x) => (x.countertopId = v))} options={catalog.countertops.map((t) => ({ value: t.id, label: t.name }))} />
+      </Field>
+      <Field label="Held up by">
+        <select className="input" value={c.support} onChange={(e) => up((x) => (x.support = e.target.value as CounterOnly['support']))}>
+          <option value="waterfall">Stone ends to the floor (granite / marble left as it is)</option>
+          <option value="clad">Cladded below – slats, marble, granite or board</option>
+          <option value="wall">Fixed to the wall on concealed brackets (nothing below)</option>
+        </select>
+      </Field>
+      {c.support === 'clad' && (
+        <Field label="Cladding">
+          <select
+            className="input"
+            value={`${c.cladSource ?? 'counter'}:${c.cladId ?? ''}`}
+            onChange={(e) => up((x) => {
+              const [src, id] = e.target.value.split(':');
+              x.cladSource = src as CounterOnly['cladSource'];
+              x.cladId = id || null;
+            })}
+          >
+            <optgroup label="Stone (priced per m²)">
+              <option value="counter:">Same as the top</option>
+              {catalog.countertops.map((t) => (
+                <option key={t.id} value={`counter:${t.id}`}>{t.name}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Slats on a backing board">
+              {catalog.boards.map((b) => (
+                <option key={b.id} value={`slats:${b.id}`}>Slats – {b.name}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Board panel">
+              {catalog.boards.map((b) => (
+                <option key={b.id} value={`board:${b.id}`}>{b.name}</option>
+              ))}
+            </optgroup>
+          </select>
+        </Field>
+      )}
+      {c.support !== 'wall' && (
+        <div className="flex flex-wrap gap-x-5">
+          {c.support === 'clad' && <Toggle label="Front" checked={c.front !== false} onChange={(v) => up((x) => (x.front = v))} />}
+          <Toggle label="Left end" checked={c.left !== false} onChange={(v) => up((x) => (x.left = v))} />
+          <Toggle label="Right end" checked={c.right !== false} onChange={(v) => up((x) => (x.right = v))} />
+        </div>
+      )}
+      <p className="text-xs text-stone-500">
+        {c.support === 'wall' ? 'Steel brackets every ~600mm and heavy wall anchors are added to the costs.' : c.support === 'waterfall' ? 'The worktop stone turns down to the floor at the ends — priced per m² like the top.' : 'The cladding runs from the floor to the underside of the top.'}
+      </p>
+    </div>
+  );
+}
+
 function SlatFields({ s, catalog, up }: { s: SlatWall; catalog: Catalog; up: (fn: (s: SlatWall) => void) => void }) {
   const n = slatCount(s);
   const gap = n > 1 ? (s.width - n * s.slatWidth) / (n - 1) : 0;
@@ -181,7 +250,7 @@ function GroupPlan({ a, cat, selected, onSelect, onDrop }: { a: Assembly; cat: C
         const [cx, cz] = pieceCentre(p, cat);
         const sel = selected === p.id;
         const wall = p.unit?.mount === 'wall';
-        const fill = p.slats ? '#a8a29e' : !p.unit ? '#bae6fd' : wall ? '#fde68a' : '#e9c99f';
+        const fill = p.counter ? '#d6d3d1' : p.slats ? '#a8a29e' : !p.unit ? '#bae6fd' : wall ? '#fde68a' : '#e9c99f';
         return (
           <g
             key={p.id}
@@ -390,7 +459,7 @@ export default function AssemblyDesigner() {
                         {i + 1}. {pieceName(p, catalog)}
                       </div>
                       <div className="text-[11px] text-stone-500">
-                        {p.unit ? `${p.unit.width} mm · ${p.unit.mount === 'wall' ? 'wall-hung (above)' : PRODUCT_LABELS[p.unit.type]}` : p.slats ? `${p.slats.width} mm · on the wall` : 'appliance'}
+                        {p.unit ? `${p.unit.width} mm · ${p.unit.mount === 'wall' ? 'wall-hung (above)' : PRODUCT_LABELS[p.unit.type]}` : p.counter ? `${p.counter.width} mm · counter, no cabinets` : p.slats ? `${p.slats.width} mm · on the wall` : 'appliance'}
                         {p.gapBefore ? ` · gap ${p.gapBefore}` : ''}
                       </div>
                     </button>
@@ -513,12 +582,13 @@ export default function AssemblyDesigner() {
                   </>
                 )}
                 {sel.slats && <SlatFields s={sel.slats} catalog={catalog} up={(fn) => upPiece(sel.id, (p) => p.slats && fn(p.slats))} />}
-                {!sel.unit && !sel.slats && (
+                {sel.counter && <CounterFields c={sel.counter} catalog={catalog} up={(fn) => upPiece(sel.id, (p) => p.counter && fn(p.counter))} />}
+                {!sel.unit && !sel.slats && !sel.counter && (
                   <Field label="Appliance">
                     <ApplianceSelect value={sel.applianceId} onChange={(v) => v && upPiece(sel.id, (p) => ((p.applianceId = v), (p.size = null)))} filter={(x) => x.placement !== 'top'} />
                   </Field>
                 )}
-                {!sel.unit && !sel.slats && (() => {
+                {!sel.unit && !sel.slats && !sel.counter && (() => {
                   const base = catalog.appliances.find((a) => a.id === sel.applianceId);
                   if (!base) return null;
                   if (isStandardAppliance(base)) return <p className="text-xs text-stone-500">{base.name}: standard size {base.width} × {base.height} × {base.depth} mm (choose another model to change it).</p>;
@@ -635,6 +705,19 @@ export default function AssemblyDesigner() {
                 }
               >
                 <Plus size={16} /> Wall panel / backsplash (stone, tiles, board)
+              </button>
+              <button
+                className="btn-secondary w-full"
+                onClick={() =>
+                  addPiece((g) => {
+                    const s = nextSpot(g, catalog);
+                    const p = counterPiece(catalog);
+                    if (g.layout !== 'row') Object.assign(p, s);
+                    return p;
+                  })
+                }
+              >
+                <Plus size={16} /> Counter without cabinets (wall, cladded or stone ends)
               </button>
               <div>
                 <span className="label">Rebuild as an island (replaces the pieces)</span>
@@ -774,7 +857,7 @@ export default function AssemblyDesigner() {
                 <button key={p.id} className={`flex w-full items-center justify-between gap-2 px-1 py-2 text-left text-sm ${selected === p.id ? 'bg-brand-50' : ''}`} onClick={() => setSelected(p.id)}>
                   <span className="truncate font-semibold">{pieceName(p, catalog)}</span>
                   <span className="shrink-0 text-xs text-stone-500">
-                    {p.unit ? `${p.unit.width}×${p.unit.height}×${p.unit.depth}` : p.slats ? `${p.slats.width}×${p.slats.height} slats` : 'appliance'} · {FACINGS.find((f) => f.rot === p.rot)?.label ?? `${p.rot}°`}
+                    {p.unit ? `${p.unit.width}×${p.unit.height}×${p.unit.depth}` : p.counter ? `${p.counter.width}×${p.counter.depth} counter` : p.slats ? `${p.slats.width}×${p.slats.height} slats` : 'appliance'} · {FACINGS.find((f) => f.rot === p.rot)?.label ?? `${p.rot}°`}
                   </span>
                 </button>
               ))}

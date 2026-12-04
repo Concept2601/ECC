@@ -800,6 +800,30 @@ export interface AssemblyPiece {
   slats?: SlatWall | null;
   /** own size for this appliance (not for standard-size fridges, stoves, hobs, ovens, microwaves) */
   size?: { width: number; height: number; depth: number } | null;
+  /** appliance colour for this item: a standard finish or your own colour */
+  color?: string | null;
+  /** a worktop on its own, with no cabinets under it */
+  counter?: CounterOnly | null;
+}
+
+/**
+ * A counter with no cabinets: fixed to the wall on brackets, cladded below (slats,
+ * marble, granite or a board), or with stone "waterfall" ends that run to the floor.
+ */
+export interface CounterOnly {
+  width: number;
+  depth: number;
+  /** top of the counter above the floor */
+  height: number;
+  countertopId: ID | null;
+  support: 'wall' | 'clad' | 'waterfall';
+  /** clad: what covers the front and ends below the top */
+  cladSource?: 'counter' | 'board' | 'slats';
+  cladId?: ID | null;
+  /** which faces are cladded / have stone ends */
+  front?: boolean;
+  left?: boolean;
+  right?: boolean;
 }
 
 /** Slatted wall panelling glued (silicone) and anchored straight onto the wall. */

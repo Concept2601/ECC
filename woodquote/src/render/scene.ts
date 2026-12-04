@@ -720,7 +720,7 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
     let o: THREE.Object3D | null = null;
     if (piece.unit && build) {
       o = buildUnitObject(piece.unit, build, cat, { ...opt, highlight: opt.selectedUnitId === piece.unit.id ? opt.highlight : null });
-    } else if (piece.slats && build) {
+    } else if ((piece.slats || piece.counter) && build) {
       const sg = new THREE.Group();
       for (const part of build.parts) {
         if (part.kind === 'counter') {
@@ -748,7 +748,8 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
       const u = piece.unit;
       const ap = pieceAppliance(piece, cat);
       const sl = piece.slats;
-      const hb: PartBox = sl ? { x: 0, y: sl.bottom, z: 0, w: sl.width, h: sl.height, d: 30 } : u ? { x: 0, y: u.mount === 'wall' ? u.mountHeight : 0, z: 0, w: u.width, h: u.height, d: u.depth + 4 } : { x: 0, y: 0, z: 0, w: ap?.width ?? 600, h: ap?.height ?? 850, d: ap?.depth ?? 600 };
+      const co = piece.counter;
+      const hb: PartBox = co ? { x: 0, y: 0, z: 0, w: co.width, h: co.height, d: co.depth } : sl ? { x: 0, y: sl.bottom, z: 0, w: sl.width, h: sl.height, d: 30 } : u ? { x: 0, y: u.mount === 'wall' ? u.mountHeight : 0, z: 0, w: u.width, h: u.height, d: u.depth + 4 } : { x: 0, y: 0, z: 0, w: ap?.width ?? 600, h: ap?.height ?? 850, d: ap?.depth ?? 600 };
       const ln = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo(hb)), new THREE.LineBasicMaterial({ color: '#ea580c' }));
       ln.position.set(hb.x + hb.w / 2, hb.y + hb.h / 2, hb.z + hb.d / 2);
       g.add(ln);

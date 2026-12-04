@@ -69,7 +69,7 @@ export const defaultAppliances = (): Appliance[] => [
 ];
 
 /** Built-in library items added after 2.1, offered once to libraries saved by older versions. */
-export const DEFAULTS_ADDED_LATER = ['b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
+export const DEFAULTS_ADDED_LATER = ['fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
 
 
 export const defaultCatalog = (): Catalog => ({
@@ -210,6 +210,7 @@ export const defaultCatalog = (): Catalog => ({
     acc({ id: 'fx-rail', category: 'fixing', name: 'Wall hanging rail', size: 'per metre', unit: 'm', price: 4 }),
     acc({ id: 'fx-bracket', category: 'fixing', name: 'Wall fixing bracket (built-in)', size: 'L-bracket', price: 0.6 }),
     acc({ id: 'fx-anchor', category: 'fixing', name: 'Wall anchor (8mm plug + screw)', size: 'pack of 100', packQty: 100, price: 9 }),
+    acc({ id: 'fx-counter-bracket', category: 'fixing', name: 'Concealed counter support bracket (steel)', size: '300–500mm', price: 9 }),
     acc({ id: 'fx-buffer', category: 'fixing', name: 'Door / drawer buffer (bumper)', size: 'soft stop', price: 0.1 }),
     acc({ id: 'fx-silicone', category: 'fixing', name: 'Silicone / construction adhesive 300ml', size: 'tube', price: 6 }),
     acc({ id: 'sv-cutout', category: 'service', name: 'Countertop cut-out (sink / hob)', size: 'per cut-out', price: 25 }),

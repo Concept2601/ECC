@@ -4,7 +4,7 @@
 import { fitUnit, splitWidths } from './fit';
 import { buildUnit, topThickness, unitExtents } from './generate';
 import { bay, createUnit, PRODUCT_LABELS as PRODUCT_LABEL, sec } from './presets';
-import type { Appliance, Assembly, AssemblyPiece, Box3, Catalog, Part, PricingSettings, ProductType, SlatWall, Unit, UnitBuild } from './types';
+import type { Appliance, Assembly, AssemblyPiece, Box3, Catalog, CounterOnly, Part, PricingSettings, ProductType, SlatWall, Unit, UnitBuild } from './types';
 import { deepClone, uid } from './util';
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -38,6 +38,7 @@ export function pieceAppliance(p: AssemblyPiece, cat: Catalog): Appliance | unde
 
 /** Local footprint of a piece (its own back-left origin). */
 export function pieceRect(p: AssemblyPiece, cat: Catalog): { x0: number; x1: number; z0: number; z1: number; h: number; y0: number } {
+  if (p.counter) return { x0: 0, x1: p.counter.width, z0: 0, z1: p.counter.depth, h: p.counter.height, y0: 0 };
   if (p.slats) return { x0: 0, x1: p.slats.width, z0: 0, z1: p.slats.style === 'panel' ? (p.slats.panelSource === 'counter' ? (cat.countertops.find((c) => c.id === p.slats!.panelId)?.thickness ?? 20) : (cat.boards.find((b) => b.id === (p.slats!.panelId ?? p.slats!.materialId))?.thickness ?? 18)) : slatDepth(p.slats, cat), h: p.slats.bottom + p.slats.height, y0: p.slats.bottom };
   if (p.unit) {
     const e = unitExtents(p.unit, cat);
@@ -122,6 +123,7 @@ export function buildAssembly(a: Assembly, cat: Catalog, pricing: PricingSetting
   const pieces = a.pieces.map((piece) => {
     const u = piece.unit;
     if (piece.slats) return { piece, build: buildSlats(piece.slats, cat) };
+    if (piece.counter) return { piece, build: buildCounterOnly(piece.counter, cat) };
     if (!u) return { piece, build: null };
     // cabinets under the shared worktop: hobs and sinks sit in that worktop, not on the carcass
     let ctx: { topY: number; topFront: number; topBack: number } | undefined;
@@ -203,7 +205,81 @@ export function buildAssembly(a: Assembly, cat: Catalog, pricing: PricingSetting
   };
 }
 
-export const pieceName = (p: AssemblyPiece, cat: Catalog) => p.unit?.name ?? (p.slats ? (p.slats.style === 'panel' ? 'Wall panel / backsplash' : 'Wall slats') : (cat.appliances.find((a) => a.id === p.applianceId)?.name ?? 'Appliance'));
+export const pieceName = (p: AssemblyPiece, cat: Catalog) => p.unit?.name ?? (p.counter ? 'Counter (no cabinets)' : p.slats ? (p.slats.style === 'panel' ? 'Wall panel / backsplash' : 'Wall slats') : (cat.appliances.find((a) => a.id === p.applianceId)?.name ?? 'Appliance'));
+
+/* ------------------------------------------------------- counter on its own */
+
+export const counterThickness = (c: CounterOnly, cat: Catalog) => cat.countertops.find((x) => x.id === c.countertopId)?.thickness ?? 30;
+
+/**
+ * A worktop with no cabinets under it. Wall: concealed steel brackets every
+ * ~600 mm into the wall. Clad: front and ends covered from the floor to the top
+ * (stone priced per m², a board, or slats). Waterfall: the stone itself turns
+ * down to the floor at the ends — the granite or marble left as it is.
+ */
+export function buildCounterOnly(c: CounterOnly, cat: Catalog): UnitBuild {
+  const b = emptyBuild();
+  const top = cat.countertops.find((x) => x.id === c.countertopId);
+  const ct = top?.thickness ?? 30;
+  const H = Math.max(ct + 10, c.height);
+  const under = H - ct;
+  if (top) b.parts.push({ key: 'co-top', name: `Counter top – ${top.name}`, role: 'counter', kind: 'counter', materialId: top.id, length: Math.round(c.width), width: Math.round(c.depth), thickness: ct, qty: 1, edgeLength: 0, edgingId: null, boxes: [{ x: 0, y: under, z: 0, w: c.width, h: ct, d: c.depth }] });
+  else b.warnings.push('Choose a worktop material for the counter.');
+  const faces: { key: 'front' | 'left' | 'right'; box: Box3; len: number }[] = [];
+  if (c.support !== 'wall') {
+    if (c.left !== false) faces.push({ key: 'left', box: { x: 0, y: 0, z: 0, w: ct, h: under, d: c.depth }, len: c.depth });
+    if (c.right !== false) faces.push({ key: 'right', box: { x: c.width - ct, y: 0, z: 0, w: ct, h: under, d: c.depth }, len: c.depth });
+    if (c.support === 'clad' && c.front !== false) faces.push({ key: 'front', box: { x: 0, y: 0, z: c.depth - 20, w: c.width, h: under, d: 20 }, len: c.width });
+  }
+  for (const f of faces) {
+    const name = f.key === 'front' ? 'front' : `${f.key} end`;
+    if (c.support === 'waterfall' && top) {
+      // the worktop stone turns down to the floor
+      b.parts.push({ key: `co-${f.key}`, name: `Waterfall ${name} – ${top.name}`, role: 'counter', kind: 'counter', materialId: top.id, length: Math.round(f.len), width: Math.round(under), thickness: ct, qty: 1, edgeLength: 0, edgingId: null, boxes: [f.box] });
+      continue;
+    }
+    const src = c.cladSource ?? 'counter';
+    if (src === 'counter') {
+      const st = cat.countertops.find((x) => x.id === (c.cladId ?? c.countertopId));
+      if (st) b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name} – ${st.name}`, role: 'counter', kind: 'counter', materialId: st.id, length: Math.round(f.len), width: Math.round(under), thickness: st.thickness, qty: 1, edgeLength: 0, edgingId: null, boxes: [{ ...f.box, w: f.key === 'front' ? f.box.w : st.thickness, d: f.key === 'front' ? st.thickness : f.box.d, z: f.key === 'front' ? c.depth - st.thickness : 0, x: f.key === 'right' ? c.width - st.thickness : f.box.x }] });
+    } else {
+      const bd = cat.boards.find((x) => x.id === c.cladId) ?? cat.boards[0];
+      const t = bd?.thickness ?? 18;
+      const box: Box3 = { ...f.box, w: f.key === 'front' ? f.box.w : t, d: f.key === 'front' ? t : f.box.d, z: f.key === 'front' ? c.depth - t : 0, x: f.key === 'right' ? c.width - t : f.box.x };
+      if (src === 'board') b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name}`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: Math.round(f.len), thickness: t, qty: 1, edgeLength: (2 * (under + f.len)) / 1000, edgingId: null, boxes: [box] });
+      else {
+        // slats with 15 mm gaps on a backing board
+        const sw = 40;
+        const gap = 15;
+        const n = Math.max(1, Math.floor((f.len + gap) / (sw + gap)));
+        const step = n > 1 ? (f.len - sw) / (n - 1) : 0;
+        const boxes: Box3[] = Array.from({ length: n }, (_, k) => (f.key === 'front' ? { x: k * step, y: 0, z: c.depth - t, w: sw, h: under, d: t } : { x: box.x, y: 0, z: k * step, w: t, h: under, d: sw }));
+        b.parts.push({ key: `co-${f.key}-slat`, name: `Cladding slats ${sw}mm (${name})`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: sw, thickness: t, qty: n, edgeLength: 0, edgingId: null, boxes });
+        b.parts.push({ key: `co-${f.key}-back`, name: `Backing board behind slats (${name})`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: Math.round(f.len), thickness: t, qty: 1, edgeLength: 0, edgingId: null, boxes: [] });
+      }
+    }
+  }
+  if (c.support === 'wall') {
+    const n = Math.max(2, Math.ceil(c.width / 600) + 1);
+    b.hardware.push({ key: 'co-brackets', accessoryId: 'fx-counter-bracket', qty: n, reason: 'Concealed steel brackets holding the counter on the wall' });
+    b.hardware.push({ key: 'co-anchor', accessoryId: 'fx-anchor', qty: n * 3, reason: 'Heavy wall anchors for the brackets' });
+    if (c.depth > 450) b.warnings.push('A wall-hung counter deeper than 450mm needs a strong (brick / block) wall and heavy brackets.');
+  } else {
+    b.hardware.push({ key: 'co-adhesive', accessoryId: 'fx-silicone', qty: Math.max(1, faces.length), reason: 'Adhesive / silicone for the cladding and ends' });
+    if (c.support === 'clad' && c.front === false && c.left === false && c.right === false) b.warnings.push('Choose at least one face to clad.');
+  }
+  return b;
+}
+
+export function counterPiece(cat: Catalog, width = 1800, depth = 600, height = 900): AssemblyPiece {
+  return { id: uid('gp'), unit: null, applianceId: null, x: 0, z: 0, rot: 0, underTop: false, counter: { width, depth, height, countertopId: cat.countertops.find((c) => /granite/i.test(c.name))?.id ?? cat.countertops[0]?.id ?? null, support: 'waterfall', cladSource: 'counter', cladId: null, front: true, left: true, right: true } };
+}
+
+export function counterGroup(cat: Catalog, width = 1800, depth = 600, height = 900): Assembly {
+  const g = newAssembly('Counter (no cabinets)');
+  g.pieces.push(counterPiece(cat, width, depth, height));
+  return g;
+}
 
 /* ------------------------------------------------------------- wall slats */
 
@@ -400,7 +476,7 @@ export function cloneAssembly(a: Assembly): Assembly {
 
 export function describeAssembly(a: Assembly, cat: Catalog): string[] {
   const units = a.pieces.filter((p) => p.unit);
-  const appl = a.pieces.filter((p) => !p.unit && !p.slats);
+  const appl = a.pieces.filter((p) => !p.unit && !p.slats && !p.counter);
   const slats = a.pieces.filter((p) => p.slats);
   const b = assemblyBounds(a, cat);
   const faces = new Set(units.map((p) => FACINGS.find((f) => f.rot === p.rot)?.label.replace('Faces ', '') ?? `${p.rot}°`));
@@ -410,6 +486,12 @@ export function describeAssembly(a: Assembly, cat: Catalog): string[] {
   const counter = cat.countertops.find((c) => c.id === a.top.countertopId);
   if (counter) lines.push(`Worktop: ${counter.name}, ${a.top.height} mm high`);
   if (appl.length) lines.push(`Appliances: ${appl.map((p) => pieceName(p, cat)).join(', ')}`);
+  for (const p of a.pieces.filter((x) => x.counter)) {
+    const c = p.counter!;
+    const top = cat.countertops.find((x) => x.id === c.countertopId)?.name ?? 'worktop';
+    const how = c.support === 'wall' ? 'fixed to the wall on concealed brackets' : c.support === 'waterfall' ? 'with the stone running down to the floor at the ends' : `cladded below in ${c.cladSource === 'slats' ? 'slats' : (c.cladSource === 'board' ? cat.boards.find((b) => b.id === c.cladId)?.name : cat.countertops.find((x) => x.id === (c.cladId ?? c.countertopId))?.name) ?? 'cladding'}`;
+    lines.push(`Counter ${c.width} × ${c.depth} mm at ${c.height} mm, ${top}, no cabinets under it — ${how}`);
+  }
   for (const p of slats) {
     const sl = p.slats!;
     const bd = cat.boards.find((x) => x.id === sl.materialId);

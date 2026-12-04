@@ -40,7 +40,11 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
     onClose();
   };
   const tab = (m: Mode, label: string) => (
-    <button className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold ${mode === m ? 'bg-white shadow' : 'text-stone-600'}`} onClick={() => setMode(m)}>
+    <button className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-semibold ${mode === m ? 'bg-white shadow' : 'text-stone-600'}`} onClick={() => {
+        setMode(m);
+        // a counter on its own is usually stone: start it on granite
+        if (m === 'counter' && top === catalog.countertops[0]?.id) setTop(catalog.countertops.find((c) => /granite/i.test(c.name))?.id ?? top);
+      }}>
       {label}
     </button>
   );

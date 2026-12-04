@@ -5,6 +5,7 @@
 //                     record per quotation (only changed quotations are written)
 //   enquote-finishes  finish texture images (PNG / JPG), loaded only when shown
 //   enquote-renders   captured views and photo renders
+//   enquote-models    imported 3D appliance models (GLB / glTF / OBJ)
 //
 // Save points (backups) stay in the original store, so older ones still restore.
 import { createStore, delMany, entries, getMany, keys, setMany, type UseStore } from 'idb-keyval';
@@ -23,6 +24,7 @@ const open = (db: string, store: string): Bin => ({ name: db, idb: hasIdb ? crea
 export const dataBin = open('enquote-data', 'records');
 export const finishBin = open('enquote-finishes', 'images');
 export const renderBin = open('enquote-renders', 'renders');
+export const modelBin = open('enquote-models', 'models');
 
 export async function readMany<T = unknown>(bin: Bin, ks: string[]): Promise<(T | undefined)[]> {
   if (!ks.length) return [];

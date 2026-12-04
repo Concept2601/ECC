@@ -8,8 +8,10 @@ import type { ItemPrice } from '../lib/pricing';
 import { itemBounds, orientation, partitionPoint, roomExtents, slidingPanels, vertices, wallMitres, wallPieces, windowPanes } from '../lib/room';
 import { activeLegs, legLength, legStart, legTransform, runLayout, type RunBuild } from '../lib/runs';
 import { pieceAppliance, type AssemblyBuild } from '../lib/assembly';
-import { insertObject, railObject, sinkHoles, sinkObject, slabWithHoles } from './fixtures3d';
-import type { Appliance, Assembly, Box3 as PartBox, Finish, BoardMaterial, Catalog, HandleStyle, Room, Run, SectionRef, SurfaceFinish, Unit, UnitBuild } from '../lib/types';
+import { insertObject, railObject, sinkHoles, slabWithHoles } from './fixtures3d';
+import { applianceObject } from './appliance3d';
+export { applianceObject };
+import type { Assembly, Box3 as PartBox, Finish, BoardMaterial, Catalog, HandleStyle, Room, Run, SectionRef, SurfaceFinish, Unit, UnitBuild } from '../lib/types';
 
 /* ---------------------------------------------------- procedural textures */
 
@@ -57,12 +59,13 @@ function woodTexture(color: string, vertical: boolean): THREE.CanvasTexture {
 
 /* ------------------------------------------------------------ materials */
 
-const FINISH: Record<SurfaceFinish, { roughness: number; clearcoat: number; env: number }> = {
-  matte: { roughness: 0.92, clearcoat: 0, env: 0.25 },
-  textured: { roughness: 0.75, clearcoat: 0, env: 0.35 },
-  satin: { roughness: 0.42, clearcoat: 0.25, env: 0.7 },
-  gloss: { roughness: 0.06, clearcoat: 1, env: 1.25 },
-  metallic: { roughness: 0.32, clearcoat: 0.4, env: 1.4 },
+const FINISH: Record<SurfaceFinish, { roughness: number; clearcoat: number; env: number; spec: number }> = {
+  // matte scatters light: no sheen, hardly any reflection; gloss is a sharp mirror-like lacquer
+  matte: { roughness: 0.95, clearcoat: 0, env: 0.12, spec: 0.25 },
+  textured: { roughness: 0.8, clearcoat: 0, env: 0.25, spec: 0.4 },
+  satin: { roughness: 0.4, clearcoat: 0.3, env: 0.75, spec: 0.8 },
+  gloss: { roughness: 0.03, clearcoat: 1, env: 1.6, spec: 1 },
+  metallic: { roughness: 0.3, clearcoat: 0.4, env: 1.5, spec: 1 },
 };
 
 /*
@@ -80,7 +83,7 @@ function surfaceMaterial(color: string, finish: SurfaceFinish, map: THREE.Textur
   let m = matShared.get(key);
   if (!m) {
     const f = FINISH[finish] ?? FINISH.matte;
-    m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : color, map, roughness: f.roughness, metalness: finish === 'metallic' ? 0.75 : 0.02, clearcoat: f.clearcoat, clearcoatRoughness: 0.04, envMapIntensity: f.env }));
+    m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : color, map, roughness: f.roughness, metalness: finish === 'metallic' ? 0.75 : 0.02, clearcoat: f.clearcoat, clearcoatRoughness: 0.02, envMapIntensity: f.env, specularIntensity: f.spec }));
     matShared.set(key, m);
   }
   return m;
@@ -89,7 +92,6 @@ function surfaceMaterial(color: string, finish: SurfaceFinish, map: THREE.Textur
 const metal = new THREE.MeshStandardMaterial({ color: '#c8ccd0', metalness: 0.9, roughness: 0.25 });
 const darkMetal = new THREE.MeshStandardMaterial({ color: '#222326', metalness: 0.6, roughness: 0.35 });
 const brass = new THREE.MeshStandardMaterial({ color: '#b08d57', metalness: 0.85, roughness: 0.3 });
-const blackGlass = new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', roughness: 0.05, clearcoat: 1, metalness: 0.1 });
 const notchMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.9 });
 
 /** Material for a finish from the library: its colour, or its photo texture at real size once loaded. */
@@ -101,7 +103,7 @@ function finishMaterial(f: Finish): THREE.MeshPhysicalMaterial {
   let m = matShared.get(key);
   if (!m) {
     const base = FINISH[f.finish] ?? FINISH.matte;
-    m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : f.color, map, roughness: base.roughness, metalness: f.finish === 'metallic' ? 0.75 : 0.02, clearcoat: base.clearcoat, clearcoatRoughness: 0.04, envMapIntensity: base.env }));
+    m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : f.color, map, roughness: base.roughness, metalness: f.finish === 'metallic' ? 0.75 : 0.02, clearcoat: base.clearcoat, clearcoatRoughness: 0.02, envMapIntensity: base.env, specularIntensity: base.spec }));
     if (map) {
       m.userData.uvSize = Math.max(50, f.textureSize || 600);
       m.userData.grain = f.grain;
@@ -306,119 +308,6 @@ function handleObject(style: HandleStyle, size: string, door: PartBox, placement
 
 /* ------------------------------------------------------------ appliances */
 
-export function applianceObject(a: Appliance, b: PartBox): THREE.Object3D {
-  const g = new THREE.Group();
-  const add = (box: PartBox, mat: THREE.Material) => g.add(boxMesh(box, mat, false));
-  const body = surfaceMaterial(a.color, 'gloss');
-  body.metalness = /c[0-9a-f]{5}|b5b9be|d9dde1|c8ccd0/i.test(a.color) ? 0.65 : 0.1;
-  const cyl = (x: number, y: number, z: number, r: number, h: number, mat: THREE.Material) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat);
-    c.position.set(x, y, z);
-    g.add(c);
-  };
-  const front = b.z + b.d;
-  switch (a.category) {
-    case 'hob': {
-      const gas = /gas/i.test(a.variant) && !/electric/i.test(a.variant);
-      add({ x: b.x, y: b.y, z: b.z, w: b.w, h: 6, d: b.d }, gas ? darkMetal : blackGlass);
-      // burner / plate layout by count: 2 → 1×2, 4 → 2×2, 5 → 2+1+2, 6 → 3×2
-      const plates = a.plates ?? (b.w > 700 ? 6 : 4);
-      const spots: [number, number, number][] = [];
-      if (plates <= 2) spots.push([0.5, 0.28, 1], [0.5, 0.72, 1]);
-      else if (plates === 5) spots.push([0.18, 0.28, 0.9], [0.18, 0.72, 0.9], [0.5, 0.5, 1.25], [0.82, 0.28, 0.9], [0.82, 0.72, 0.9]);
-      else {
-        const cols = Math.ceil(plates / 2);
-        for (let i = 0; i < cols; i++) for (let j = 0; j < 2; j++) spots.push([(i + 0.5) / cols, j === 0 ? 0.3 : 0.7, (i + j) % 2 ? 1.15 : 0.9]);
-      }
-      const r0 = Math.min(b.w / Math.max(2, Math.ceil(plates / 2)) / 2.6, b.d / 5.2);
-      const ring = new THREE.MeshStandardMaterial({ color: /induction/i.test(a.variant) ? '#3a3a40' : '#4a1a14', roughness: 0.45 });
-      spots.forEach(([u, v, sz], k) => {
-        const x = b.x + b.w * u;
-        const z = b.z + b.d * v;
-        const r = r0 * sz;
-        const isGas = gas || (/combo|gas \//i.test(a.variant + a.name) && k < 2);
-        if (isGas) {
-          cyl(x, b.y + 12, z, r * 0.45, 12, darkMetal);
-          cyl(x, b.y + 20, z, r * 0.75, 4, metal);
-          for (let q = 0; q < 4; q++) {
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(r * 1.9, 8, 8), darkMetal);
-            bar.position.set(x, b.y + 26, z);
-            bar.rotation.y = (q * Math.PI) / 4;
-            g.add(bar);
-          }
-        } else cyl(x, b.y + 6.5, z, r, 1, ring);
-      });
-      // control knobs / touch strip at the front
-      if (gas) for (let k = 0; k < plates; k++) cyl(b.x + (b.w * (k + 0.5)) / plates, b.y + 14, b.z + b.d - 25, 12, 16, metal);
-      break;
-    }
-    case 'downdraft': {
-      add({ x: b.x, y: b.y, z: b.z, w: b.w, h: b.h, d: b.d }, blackGlass);
-      add({ x: b.x + 15, y: b.y + b.h - 70, z: b.z + b.d, w: b.w - 30, h: 50, d: 1 }, new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: 0.6 }));
-      break;
-    }
-    case 'sink': {
-      // hollow bowls dropping into the worktop cut-out, deck with openings, drainer ribs, swan-neck tap
-      g.add(sinkObject(a, b));
-      break;
-    }
-    case 'oven':
-    case 'microwave':
-    case 'wineCooler': {
-      add(b, blackGlass);
-      const win = a.category === 'microwave' ? { x: b.x + 20, y: b.y + 30, w: b.w * 0.62, h: b.h - 60 } : { x: b.x + 40, y: b.y + 40, w: b.w - 80, h: b.h * 0.6 };
-      add({ ...win, z: front, d: 2 }, new THREE.MeshStandardMaterial({ color: a.category === 'wineCooler' ? '#3a2a2a' : '#2c2f33', roughness: 0.1, metalness: 0.3 }));
-      if (a.category !== 'microwave') add({ x: b.x + b.w * 0.15, y: b.y + b.h - 50, z: front + 10, w: b.w * 0.7, h: 14, d: 14 }, metal);
-      break;
-    }
-    case 'dishwasher':
-    case 'washer':
-    case 'cooker': {
-      add(b, body);
-      add({ x: b.x, y: b.y + b.h - 70, z: front, w: b.w, h: 70, d: 2 }, blackGlass);
-      if (a.category === 'washer') {
-        const door = new THREE.Mesh(new THREE.CylinderGeometry(b.w * 0.3, b.w * 0.3, 20, 32), new THREE.MeshPhysicalMaterial({ color: '#30353b', roughness: 0.05, metalness: 0.4 }));
-        door.rotation.x = Math.PI / 2;
-        door.position.set(b.x + b.w / 2, b.y + b.h * 0.45, front + 10);
-        g.add(door);
-      }
-      if (a.category === 'cooker') {
-        add({ x: b.x, y: b.y + b.h, z: b.z, w: b.w, h: 6, d: b.d }, darkMetal);
-        for (let i = 0; i < 4; i++) cyl(b.x + b.w * (0.3 + 0.4 * (i % 2)), b.y + b.h + 12, b.z + b.d * (0.3 + 0.4 * Math.floor(i / 2)), 40, 10, darkMetal);
-        add({ x: b.x + 50, y: b.y + 120, z: front, w: b.w - 100, h: b.h * 0.45, d: 2 }, blackGlass);
-      }
-      break;
-    }
-    case 'fridge': {
-      add(b, body);
-      const line = (box: PartBox) => add(box, darkMetal);
-      const split = /side by side|french/i.test(a.variant);
-      if (split) line({ x: b.x + b.w / 2 - 2, y: /french/i.test(a.variant) ? b.y + b.h * 0.32 : b.y, z: front, w: 4, h: b.h * (/french/i.test(a.variant) ? 0.68 : 1), d: 2 });
-      if (/double|top/i.test(a.variant + a.name)) line({ x: b.x, y: b.y + b.h * 0.7, z: front, w: b.w, h: 4, d: 2 });
-      if (/french/i.test(a.variant)) line({ x: b.x, y: b.y + b.h * 0.32, z: front, w: b.w, h: 4, d: 2 });
-      const hx = split ? [b.x + b.w / 2 - 30, b.x + b.w / 2 + 22] : [b.x + 40];
-      for (const x of hx) add({ x, y: b.y + b.h * 0.4, z: front + 10, w: 10, h: b.h * 0.35, d: 18 }, metal);
-      break;
-    }
-    case 'hood': {
-      if (/chimney/i.test(a.variant)) {
-        add({ x: b.x, y: b.y, z: b.z, w: b.w, h: 90, d: b.d }, metal);
-        add({ x: b.x + b.w * 0.3, y: b.y + 90, z: b.z, w: b.w * 0.4, h: b.h - 90, d: b.d * 0.5 }, metal);
-      } else add({ x: b.x, y: b.y, z: b.z, w: b.w, h: 40, d: b.d }, metal);
-      break;
-    }
-    default:
-      if (/tv/i.test(a.variant)) {
-        // slim panel: dark bezel, glossy black screen, small feet when it stands on furniture
-        const panelD = Math.min(b.d, 45);
-        add({ x: b.x, y: b.y + 40, z: b.z, w: b.w, h: b.h - 40, d: panelD }, darkMetal);
-        add({ x: b.x + 12, y: b.y + 52, z: b.z + panelD, w: b.w - 24, h: b.h - 64, d: 2 }, blackGlass);
-        for (const fx of [b.x + b.w * 0.18, b.x + b.w * 0.82 - 60]) add({ x: fx, y: b.y, z: b.z - 40, w: 60, h: 40, d: panelD + 80 }, darkMetal);
-      } else add(b, body);
-  }
-  return g;
-}
-
 /* ----------------------------------------------------------- scene graph */
 
 export interface SceneOptions {
@@ -429,6 +318,8 @@ export interface SceneOptions {
   lightsOn?: boolean;
   highlight?: SectionRef | null;
   room?: boolean;
+  /** colour / finish for appliances that have none of their own (a kitchen's appliance colour) */
+  applianceColor?: string | null;
 }
 
 export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt: SceneOptions): THREE.Group {
@@ -520,7 +411,9 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
     );
     const front = dg.boxes.find((b) => b.meta?.handle) ?? null;
     const meta = dg.boxes.find((b) => b.meta?.hinge || b.meta?.slide || b.meta?.drawer)?.meta ?? {};
-    if (opt.showFronts && front && handle) {
+    const fh = front?.meta?.handleId ? cat.accessories.find((a) => a.id === front.meta!.handleId) : handle;
+    if (opt.showFronts && front && fh) {
+      const handle = fh;
       const placement = meta.drawer ? 'topCenter' : meta.hinge === 'left' ? 'right' : meta.hinge === 'right' ? 'left' : meta.hinge === 'top' ? 'bottom' : meta.hinge === 'bottom' ? 'top' : meta.slide === 'left' ? 'left' : 'right';
       const fb = { x: bb.x0, y: bb.y0, z: front.z, w: bb.x1 - bb.x0, h: bb.y1 - bb.y0, d: front.d };
       const h = handleObject(handle.style ?? 'bar', `${handle.size} ${handle.name.toLowerCase()}`, fb, placement, isTall);
@@ -557,7 +450,7 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
   for (const ap of build.appliances) {
     const a = cat.appliances.find((x) => x.id === ap.applianceId);
     if (!a) continue;
-    const o = applianceObject(a, ap.box);
+    const o = applianceObject(a, ap.box, ap.color || opt.applianceColor);
     if (ap.ref) o.traverse((c) => (c.userData.ref = ap.ref));
     root.add(o);
   }
@@ -663,7 +556,7 @@ function panelDecoration(b: PartBox, mat: THREE.Material, unit: Unit): THREE.Obj
 export function buildRunObject(run: Run, rb: RunBuild, cat: Catalog, opt: SceneOptions & { selectedUnitId?: string | null }): THREE.Group {
   const root = new THREE.Group();
   for (const p of rb.pieces) {
-    const o = buildUnitObject(p.unit, p.build, cat, { ...opt, highlight: opt.selectedUnitId === p.unit.id ? opt.highlight : null });
+    const o = buildUnitObject(p.unit, p.build, cat, { ...opt, applianceColor: run.applianceColor, highlight: opt.selectedUnitId === p.unit.id ? opt.highlight : null });
     o.userData.unitId = p.unit.id;
     o.traverse((c) => (c.userData.unitId = p.unit.id));
     const tr = legTransform(run, p.place);
@@ -700,7 +593,7 @@ export function buildRunObject(run: Run, rb: RunBuild, cat: Catalog, opt: SceneO
       } else g.add(boxMesh(ep.box, panelMaterial(cat, b)));
     } else {
       const a = cat.appliances.find((x) => x.id === ep.applianceId);
-      if (a) g.add(applianceObject(a, ep.box));
+      if (a) g.add(applianceObject(a, ep.box, ep.color));
     }
     const tr = legTransform(run, ep.place);
     g.position.set(tr.x, 0, tr.z);
@@ -735,7 +628,7 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
       o = sg;
     } else {
       const ap = pieceAppliance(piece, cat);
-      if (ap) o = applianceObject(ap, { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth });
+      if (ap) o = applianceObject(ap, { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth }, piece.color);
     }
     if (!o) continue;
     const g = new THREE.Group();
@@ -939,15 +832,28 @@ export function createStage(renderer: THREE.WebGLRenderer, shadowSize = 2048) {
   };
 
   /** Dim daylight so LEDs glow ("night" view). */
+  let isNight = false;
+  let light = { exposure: 1, reflections: 1, sun: 1 };
+  const applyLight = () => {
+    const night = isNight;
+    hemi.intensity = (night ? 0.12 : 1.1) * (0.6 + 0.4 * light.sun);
+    sun.intensity = (night ? 0.05 : 2.2) * light.sun;
+    fill.intensity = (night ? 0.03 : 0.6) * (0.5 + 0.5 * light.sun);
+    scene.environmentIntensity = (night ? 0.08 : 0.55) * light.reflections;
+    renderer.toneMappingExposure = light.exposure;
+  };
   const setNight = (night: boolean) => {
-    hemi.intensity = night ? 0.12 : 1.1;
-    sun.intensity = night ? 0.05 : 2.2;
-    fill.intensity = night ? 0.03 : 0.6;
-    scene.environmentIntensity = night ? 0.08 : 0.55;
+    isNight = night;
+    applyLight();
     scene.background = new THREE.Color(night ? '#1d2027' : '#eef0f3');
   };
+  /** brightness, reflections and sun strength (1 = standard) */
+  const setLight = (l: { exposure: number; reflections: number; sun: number }) => {
+    light = l;
+    applyLight();
+  };
 
-  return { scene, camera, setContent, frame, setNight, clear, dispose };
+  return { scene, camera, setContent, frame, setNight, setLight, clear, dispose };
 }
 
 export function unitBounds(u: Unit, cat: Catalog): Bounds {

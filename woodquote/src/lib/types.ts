@@ -199,6 +199,12 @@ export interface Appliance {
   plates?: number; // hobs: number of plates / burners
   /** sinks: bowls and drainers, material and mounting (missing = worked out from the name) */
   sink?: SinkSpec;
+  /** a 3D model imported into the model library (GLB / glTF / OBJ), drawn instead of the built-in shape */
+  modelId?: ID | null;
+  /** file name of the imported model */
+  modelName?: string;
+  /** quarter turns to make the model face the front (0–3) */
+  modelTurn?: number;
 }
 
 /**
@@ -394,6 +400,12 @@ export interface Section {
   shelves: number; // adjustable shelves inside
   hangingRail: boolean;
   applianceId: ID | null; // front = appliance (oven, microwave, fridge ...)
+  /** appliance colour / finish (look id or "#rrggbb|finish"; blank = the kitchen's or the appliance's own) */
+  applianceColor?: string | null;
+  /** handle for every front in this compartment (blank = the cabinet's; 'none' = no handle) */
+  handleId?: string | null;
+  /** handle per front: doors left = 0, right = 1; drawers bottom = 0 upwards (blank = the compartment's) */
+  frontHandles?: (string | null)[];
   insertId: ID | null; // pull-out organiser (spice rack, bin, baskets, pantry)
   /** hanging rails in this compartment (with hangingRail): the height is shared equally, one rail under each shelf */
   railCount?: number;
@@ -495,6 +507,8 @@ export interface TopAppliance {
   frontGap?: number | null; // mm from the worktop front edge to the front of the hob / sink (blank = centred)
   xOffset?: number | null; // mm from the unit's left edge to the hob's left edge (blank = centred over the bay)
   downdraftId?: ID | null; // downdraft extractor fitted behind the hob
+  /** colour / finish (look id or "#rrggbb|finish") */
+  color?: string | null;
 }
 
 export interface Unit {
@@ -576,6 +590,8 @@ export interface RunModule {
   wall: Unit | null; // hanging unit above a base unit
   hoodId: ID | null; // chimney hood above (instead of / under the wall unit)
   gapApplianceId: ID | null; // free standing fridge / stove in a gap
+  /** colour / finish of the appliance in the gap (blank = the kitchen's appliance colour) */
+  gapColor?: string | null;
   gapLabel: string;
 }
 
@@ -590,6 +606,8 @@ export interface Run {
   /** Which wall's cabinets run into each corner: the back wall (default) or the side wall. */
   corners?: { right?: 'back' | 'side'; left?: 'back' | 'side' };
   counterHeight: number; // floor to top of worktop
+  /** colour / finish for every appliance in this kitchen unless one has its own (look id or "#rrggbb|finish") */
+  applianceColor?: string | null;
   splash?: SplashSpec | null;
   topFill?: TopFillSpec | null;
   baseDepth: number;
@@ -623,6 +641,8 @@ export interface BoxMeta {
   slide?: 'left' | 'right';
   drawer?: boolean;
   handle?: boolean; // attach a handle to this front
+  /** this front's own handle (when it differs from the cabinet's) */
+  handleId?: string;
   style?: PanelStyle;
   slatWidth?: number;
   slatGap?: number;
@@ -697,6 +717,8 @@ export interface LightRender {
 export interface ApplianceRender {
   applianceId: ID;
   box: Box3;
+  /** colour / finish chosen for this one (look id or "#rrggbb|finish") */
+  color?: string | null;
   ref?: SectionRef;
 }
 

@@ -1,8 +1,9 @@
-import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Sparkles } from 'lucide-react';
+import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Sparkles, SunMedium } from 'lucide-react';
 import { addRender, blobFromCanvas } from '../app/media';
 import { useSaves } from '../app/savepoints';
 import { currentQuoteId, useStudio } from '../render/studioState';
 import { useFinishTex } from '../render/finishTextures';
+import { useModels } from '../render/models3d';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,7 +12,7 @@ import type { AssemblyBuild } from '../lib/assembly';
 import type { Assembly, Box3, Catalog, Room, Run, SectionRef, Unit, UnitBuild } from '../lib/types';
 import { worktopForUnit, addUnitRoom, assemblyBounds3, buildAssemblyObject, buildRoomObject, buildRunObject, buildUnitObject, createStage, ROOM_VIEW_DIR, roomBounds, runBounds, runViewDir, unitBounds, type ViewName } from '../render/scene';
 import type { ItemPrice } from '../lib/pricing';
-import { RENDER_QUALITY, usePrefs } from '../app/prefs';
+import { RENDER_QUALITY, usePrefs, VIEW_LIGHT_DEFAULT } from '../app/prefs';
 import { unitExtents } from '../lib/generate';
 
 export interface Pick {
@@ -101,7 +102,9 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
   const sceneRef = useRef<{ make: (lit?: boolean) => THREE.Object3D; bounds: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }; dir?: [number, number, number]; room: boolean } | null>(null);
   const [capturing, setCapturing] = useState(false);
   // redraw when a finish texture image has finished loading
-  const texVersion = useFinishTex((s) => s.version);
+  const texVersion = useFinishTex((s) => s.version) + useModels((s) => s.version) * 100000;
+  const viewLight = usePrefs((s) => s.viewLight) ?? VIEW_LIGHT_DEFAULT;
+  const [lightPanel, setLightPanel] = useState(false);
   const pickRef = useRef(onPick);
   const onLostRef = useRef(onLost);
   onLostRef.current = onLost;
@@ -292,6 +295,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
         autoStudioDone.current = true;
         window.setTimeout(() => openStudioRef.current(), 400);
       }
+      c.stage.setLight(usePrefs.getState().viewLight ?? VIEW_LIGHT_DEFAULT);
       c.stage.setNight(lights);
       c.stage.setContent(obj, bounds);
       const key = `${view}|${room ? 'room' : assembly ? 'group' : run?.shape ?? ''}|${Math.round(bounds.x1 - bounds.x0)}|${Math.round(bounds.y1)}|${Math.round(bounds.z1 - bounds.z0)}`;
@@ -352,6 +356,13 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
   };
 
   openStudioRef.current = openStudio;
+  useEffect(() => {
+    const c = ctx.current;
+    if (!c) return;
+    c.stage.setLight(viewLight);
+    c.invalidate();
+  }, [viewLight]);
+  const setViewLight = (p: Partial<typeof viewLight>) => usePrefs.getState().set({ viewLight: { ...viewLight, ...p } });
   const chip = (active: boolean) => `rounded-lg px-2 py-1 text-[11px] font-semibold ${active ? 'bg-brand-600 text-white' : 'bg-white/90 text-stone-700'}`;
   return (
     <div className={`relative min-w-0 overflow-hidden ${className ?? 'h-72 w-full'}`}>
@@ -383,6 +394,30 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
           </button>
           <button className={chip(lights)} onClick={() => setLights(!lights)} title="Lights on (night view)" aria-label="Toggle lights">
             {lights ? <Lightbulb size={14} /> : <LightbulbOff size={14} />}
+          </button>
+          <button className={chip(lightPanel)} onClick={() => setLightPanel(!lightPanel)} title="Light control: brightness, reflections, sun" aria-label="Light control">
+            <SunMedium size={14} />
+          </button>
+        </div>
+      )}
+      {!compact && lightPanel && (
+        <div className="absolute bottom-10 right-1.5 w-56 space-y-1.5 rounded-xl bg-white/95 p-2.5 text-[11px] text-stone-700 shadow-lg">
+          {(
+            [
+              ['exposure', 'Brightness', 0.4, 2],
+              ['reflections', 'Reflections (gloss vs matte)', 0, 2.5],
+              ['sun', 'Sun / key light', 0, 2.5],
+            ] as const
+          ).map(([k, label, min, max]) => (
+            <label key={k} className="block">
+              <span className="flex justify-between font-semibold">
+                {label} <span className="font-normal text-stone-500">{Math.round(viewLight[k] * 100)}%</span>
+              </span>
+              <input type="range" className="w-full accent-brand-600" min={min} max={max} step={0.05} value={viewLight[k]} onChange={(e) => setViewLight({ [k]: Number(e.target.value) })} />
+            </label>
+          ))}
+          <button className="btn-ghost w-full px-2 py-1 text-[11px]" onClick={() => usePrefs.getState().set({ viewLight: VIEW_LIGHT_DEFAULT })}>
+            Reset lighting
           </button>
         </div>
       )}

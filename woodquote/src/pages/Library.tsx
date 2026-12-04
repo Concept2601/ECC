@@ -1,4 +1,5 @@
 import { ChevronDown, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import ModelLibrary from '../components/ModelLibrary';
 import { useState } from 'react';
 import { confirmAction, Field, NumInput, PageHeader, Tabs, Toggle } from '../components/ui';
 import { useMoney } from '../hooks';
@@ -305,6 +306,7 @@ export default function Library({ embedded = false }: { embedded?: boolean }) {
                 </button>
               ))}
           </div>
+          <ModelLibrary />
           {sinkEdit && <SinkDesigner open onClose={() => setSinkEdit(null)} base={sinkEdit === 'new' ? null : (catalog.appliances.find((a) => a.id === sinkEdit) ?? null)} />}
           <div className="no-scrollbar flex gap-1 overflow-x-auto">
             {['all', ...APPLIANCE_CATEGORIES].map((c) => (

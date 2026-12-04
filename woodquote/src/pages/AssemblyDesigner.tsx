@@ -1,4 +1,5 @@
 // Cabinet groups: islands with cupboards on any side, peninsulas, back-to-back
+import ApplianceLookPicker from '../components/ApplianceLookPicker';
 // displays and any custom unit made of several cabinets. Every piece can sit
 // anywhere and face any way; the group is quoted as one item.
 import { Copy, Pencil, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react';
@@ -588,6 +589,7 @@ export default function AssemblyDesigner() {
                     <ApplianceSelect value={sel.applianceId} onChange={(v) => v && upPiece(sel.id, (p) => ((p.applianceId = v), (p.size = null)))} filter={(x) => x.placement !== 'top'} />
                   </Field>
                 )}
+                {!sel.unit && !sel.slats && !sel.counter && <ApplianceLookPicker value={sel.color} onChange={(v) => upPiece(sel.id, (p) => (p.color = v))} />}
                 {!sel.unit && !sel.slats && !sel.counter && (() => {
                   const base = catalog.appliances.find((a) => a.id === sel.applianceId);
                   if (!base) return null;

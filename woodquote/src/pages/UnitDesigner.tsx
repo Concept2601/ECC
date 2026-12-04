@@ -1,4 +1,5 @@
 import CornerElevation from '../components/CornerElevation';
+import ApplianceLookPicker from '../components/ApplianceLookPicker';
 import { panelMaterialId } from '../lib/panels';
 import { Box, Columns2, Minus, PanelTop, Plus, RotateCcw, Rows2, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ import FinishPicker from '../components/FinishPicker';
 import SinkDesigner from '../components/SinkDesigner';
 import { syncAssembly } from '../lib/assembly';
 import { cellRects, getSection, makeEqual, mergeSection, resizeShared, sameRef, shareEqually, splitSection } from '../lib/sections';
-import { ACCESSORY_LABELS, type AccessoryCategory, type FrontKind, type LightLocation, type ProductType, type SectionRef, type Unit } from '../lib/types';
+import { ACCESSORY_LABELS, type Accessory, type Section, type AccessoryCategory, type FrontKind, type LightLocation, type ProductType, type SectionRef, type Unit } from '../lib/types';
 import { kelvinToHex, LIGHT_TEMPS, uid } from '../lib/util';
 import { accessoryPacksLabel } from '../pdf/pdf';
 import { useStore } from '../store';
@@ -499,9 +500,22 @@ export default function UnitDesigner() {
                           const ap = catalog.appliances.find((a) => a.id === curSec.applianceId);
                           if (!ap) return null;
                           const def = /integrated/i.test(ap.variant) && ap.category !== 'fridge';
-                          return <Toggle label={ap.category === 'fridge' ? 'Cover with a matching door (panel-ready fridge)' : 'Matching door panel in front'} checked={curSec.applianceDoor ?? def} onChange={(v) => upSec((x) => (x.applianceDoor = v))} />;
+                          return (
+                            <>
+                              <Toggle label={ap.category === 'fridge' ? 'Cover with a matching door (panel-ready fridge)' : 'Matching door panel in front'} checked={curSec.applianceDoor ?? def} onChange={(v) => upSec((x) => (x.applianceDoor = v))} />
+                              <ApplianceLookPicker value={curSec.applianceColor} inherit="Kitchen / appliance's own colour" onChange={(v) => upSec((x) => (x.applianceColor = v))} />
+                            </>
+                          );
                         })()}
                       </>
+                    )}
+                    {(curSec.front === 'door' || curSec.front === 'sliding' || curSec.front === 'drawer') && (
+                      <SectionHandles
+                        sec={curSec}
+                        handles={catalog.accessories.filter((a) => a.category === 'handle')}
+                        cabinetHandle={catalog.accessories.find((a) => a.id === unit.handleId)?.name ?? 'none'}
+                        upSec={upSec}
+                      />
                     )}
                     <div className="flex flex-wrap items-end gap-6">
                       {curSec.front === 'drawer' && (
@@ -1212,6 +1226,63 @@ export default function UnitDesigner() {
           <div className="h-6" />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Handles for one compartment, and for any single door or drawer in it, different from the rest of the cabinet. */
+function SectionHandles({ sec, handles, cabinetHandle, upSec }: { sec: Section; handles: Accessory[]; cabinetHandle: string; upSec: (fn: (x: Section) => void) => void }) {
+  const n = sec.front === 'drawer' ? Math.max(1, sec.drawerCount) : sec.front === 'sliding' ? (sec.slide === 'bypass' ? 2 : 1) : sec.opening === 'pair' ? 2 : 1;
+  const [open, setOpen] = useState(!!sec.frontHandles?.some(Boolean));
+  const opts = (blank: string) => (
+    <>
+      <option value="">{blank}</option>
+      <option value="none">No handle</option>
+      {handles.map((h) => (
+        <option key={h.id} value={h.id}>
+          {h.name} {h.size}
+        </option>
+      ))}
+    </>
+  );
+  // drawers are listed top first; stored bottom = 0 upwards
+  const label = (i: number) => (sec.front === 'drawer' ? (n === 1 ? 'Drawer' : `Drawer ${n - i} ${n - i === 1 ? '(top)' : i === 0 ? '(bottom)' : ''}`) : n === 2 ? (i === 0 ? 'Left door' : 'Right door') : 'Door');
+  return (
+    <div className="space-y-2 rounded-xl border border-stone-200 p-2">
+      <label className="block">
+        <span className="label">Handles in this compartment</span>
+        <select className="input" value={sec.handleId ?? ''} onChange={(e) => upSec((x) => (x.handleId = e.target.value || null))}>
+          {opts(`Same as the cabinet (${cabinetHandle})`)}
+        </select>
+      </label>
+      {n > 1 || sec.front !== 'drawer' ? (
+        <button type="button" className="text-xs font-semibold text-brand-700" onClick={() => setOpen(!open)}>
+          {open ? 'Hide' : 'Choose a different handle for one door or drawer…'}
+        </button>
+      ) : null}
+      {open && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {Array.from({ length: n }, (_, k) => (sec.front === 'drawer' ? n - 1 - k : k)).map((i) => (
+            <label key={i} className="block">
+              <span className="label">{label(i)}</span>
+              <select
+                className="input"
+                value={sec.frontHandles?.[i] ?? ''}
+                onChange={(e) =>
+                  upSec((x) => {
+                    const list = [...(x.frontHandles ?? [])];
+                    while (list.length < n) list.push(null);
+                    list[i] = e.target.value || null;
+                    x.frontHandles = list.some(Boolean) ? list.slice(0, Math.max(n, 1)) : undefined;
+                  })
+                }
+              >
+                {opts('Same as the compartment')}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

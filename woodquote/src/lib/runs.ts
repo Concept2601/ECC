@@ -136,11 +136,12 @@ export function gapModule(tpl: GapTemplate, run: Run): RunModule {
   const width = tpl === 'fridge' ? 750 : 600;
   return { id: uid('m'), kind: 'gap', width, base: null, wall: null, hoodId: tpl === 'stove' ? 'ap-hood-chimney' : null, gapApplianceId: appliance, gapLabel: GAP_TEMPLATES[tpl] };
 }
-export type CustomKind = 'base' | 'tall' | 'wall' | 'space' | 'filler' | 'appliance';
+export type CustomKind = 'base' | 'tall' | 'wall' | 'cornerWall' | 'space' | 'filler' | 'appliance';
 export const CUSTOM_KINDS: Record<CustomKind, string> = {
   base: 'Base cabinet (any size)',
   tall: 'Tall cabinet (any size)',
   wall: 'Wall cabinet only (space below)',
+  cornerWall: 'Corner wall cupboard only (no base cabinet below)',
   space: 'Open space / gap',
   filler: 'Filler panel',
   appliance: 'Free-standing appliance space',
@@ -182,6 +183,8 @@ export function customModule(spec: CustomSpec, run: Run): RunModule {
       if (m.wall && spec.label) m.wall.name = `Wall – ${spec.label}`;
       return m;
     }
+    case 'cornerWall':
+      return wallCornerModule(run, w);
     case 'filler':
       return { ...base, kind: 'filler', gapLabel: spec.label || 'Filler' };
     case 'appliance':
@@ -259,9 +262,52 @@ export function createRun(shape: RunShape): Run {
   return run;
 }
 
+/**
+ * A corner wall cupboard floating on the wall with no base cabinet under it
+ * (open floor, a free-standing appliance or a counter below).
+ */
+export function wallCornerModule(run: Run, width = 650, style: 'L' | 'square' | 'diagonal' = 'L'): RunModule {
+  const wall = makeWall('doors', width, run)!;
+  wall.type = 'corner_wall';
+  wall.name = 'Wall – corner cupboard';
+  wall.corner = { widthB: width, style, hand: 'right', shelves: 2, carousel: false };
+  return { id: uid('m'), kind: 'gap', width, base: null, wall, hoodId: null, gapApplianceId: null, gapLabel: 'Open below corner wall cupboard', cornerB: width };
+}
+
+/** The corner shape of a position: its corner base cabinet, or a floating corner wall cupboard. */
+export const modCorner = (m?: RunModule) => m?.base?.corner ?? (m && !m.base && m.kind === 'gap' && m.wall?.corner ? m.wall.corner : null);
+
+/** Take the base cabinet out from under a corner, keeping the corner wall cupboard. */
+export function dropCornerBase(m: RunModule, run: Run) {
+  const c = m.base?.corner;
+  if (!c) return;
+  if (!m.wall) {
+    m.wall = makeWall('doors', m.width, run)!;
+    m.wall.name = 'Wall – corner cupboard';
+  }
+  m.wall.type = 'corner_wall';
+  m.wall.corner = { widthB: m.cornerB || c.widthB, style: c.style === 'blind' ? 'L' : c.style, hand: c.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false };
+  m.base = null;
+  m.kind = 'gap';
+  m.hoodId = null;
+  m.gapLabel = 'Open below corner wall cupboard';
+}
+
+/** Put a corner base cabinet back under a floating corner wall cupboard. */
+export function addCornerBase(m: RunModule, run: Run) {
+  const c = modCorner(m);
+  if (!c || m.base) return;
+  const tpl = c.style === 'square' ? 'cornerSquare' : c.style === 'diagonal' ? 'cornerDiag' : 'cornerL';
+  m.base = makeBase(tpl, m.width, run);
+  if (m.base.corner) m.base.corner.widthB = m.cornerB || c.widthB;
+  m.kind = 'base';
+  m.gapApplianceId = null;
+  m.gapLabel = '';
+}
+
 /** Fill walls that a new shape needs but that are still empty. */
 export function ensureLegs(run: Run) {
-  const isCorner = (m?: RunModule) => !!m?.base?.corner;
+  const isCorner = (m?: RunModule) => !!modCorner(m);
   if (run.shape !== 'straight' && !run.legs[1].length) {
     if (!isCorner(run.legs[0][run.legs[0].length - 1])) run.legs[0].push(baseModule('cornerL', run, 'doors'));
     run.legs[1] = [baseModule('drawers', run, 'doors'), tallModule('pantry', run)];
@@ -273,7 +319,10 @@ export function ensureLegs(run: Run) {
 }
 
 /** How far a corner reaches along the other wall: a corner cupboard's Width B, else the cabinet depth. */
-const cornerReach = (run: Run, m?: RunModule) => (m?.base?.corner && m.base.corner.style !== 'blind' ? Math.max(run.baseDepth, m.cornerB || m.base.corner.widthB) : run.baseDepth);
+const cornerReach = (run: Run, m?: RunModule) => {
+  const c = modCorner(m);
+  return c && c.style !== 'blind' ? Math.max(run.baseDepth, m!.cornerB || c.widthB) : run.baseDepth;
+};
 
 /** Which wall runs into each corner. */
 export const cornerOwner = (run: Run, side: 'left' | 'right'): 'back' | 'side' => {
@@ -315,7 +364,7 @@ export function setCornerOwner(run: Run, side: 'left' | 'right', owner: 'back' |
   if (cornerOwner(run, side) === owner) return;
   const leg = side === 'right' ? 1 : 2;
   const cur = cornerModule(run, side);
-  if (cur?.base?.corner) {
+  if (cur && modCorner(cur)) {
     // the corner cupboard moves to the wall that now runs into the corner
     if (owner === 'side') {
       if (side === 'right') run.legs[0].pop();
@@ -357,6 +406,14 @@ export function syncRun(run: Run, cat?: Catalog) {
       }
       // corner cupboards: Width B and which way the return goes
       const corner = m.base?.corner;
+      const floating = !m.base ? modCorner(m) : null;
+      if (floating && m.wall) {
+        floating.widthB = Math.max(1, m.cornerB || floating.widthB);
+        m.cornerB = floating.widthB;
+        if (m === cornerModule(run, 'right') && activeLegs(run) > 1) floating.hand = cornerOwner(run, 'right') === 'side' ? 'left' : 'right';
+        else if (m === cornerModule(run, 'left') && activeLegs(run) > 2) floating.hand = cornerOwner(run, 'left') === 'side' ? 'right' : 'left';
+        m.wall.type = 'corner_wall';
+      }
       if (m.base && corner) {
         corner.widthB = Math.max(1, m.cornerB || corner.widthB);
         m.cornerB = corner.widthB;
@@ -367,7 +424,7 @@ export function syncRun(run: Run, cat?: Catalog) {
       }
       if (m.wall) {
         if (corner) m.wall.corner = { widthB: corner.widthB, style: m.wall.corner?.style ?? corner.style, hand: corner.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false };
-        else if (m.wall.corner) m.wall.corner = null;
+        else if (m.wall.corner && !floating) m.wall.corner = null;
         const w = m.wall;
         w.width = m.width;
         w.depth = m.wallDepth || run.wallDepth;
@@ -411,7 +468,7 @@ export interface RunPiece {
 export interface RunBuild {
   pieces: RunPiece[];
   extra: UnitBuild; // worktop, free-standing appliances, hoods (leg-local boxes)
-  extraPlacements: { place: Placement; box: Box3; kind: 'counter' | 'appliance' | 'panel'; applianceId?: string; materialId?: string; slats?: { width: number; gap: number } }[];
+  extraPlacements: { place: Placement; box: Box3; kind: 'counter' | 'appliance' | 'panel'; applianceId?: string; color?: string | null; materialId?: string; slats?: { width: number; gap: number } }[];
   size: { w: number; d: number; h: number };
 }
 
@@ -483,7 +540,7 @@ export function buildRun(run: Run, cat: Catalog, pricing: PricingSettings): RunB
         const a = cat.appliances.find((x) => x.id === m.gapApplianceId);
         if (a) {
           applCount.set(a.id, (applCount.get(a.id) ?? 0) + 1);
-          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: 0, z: 20, w: Math.min(a.width, m.width), h: a.height, d: a.depth }, kind: 'appliance', applianceId: a.id });
+          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: 0, z: 20, w: Math.min(a.width, m.width), h: a.height, d: a.depth }, kind: 'appliance', applianceId: a.id, color: m.gapColor || run.applianceColor || null });
           if (a.width > m.width + 5) extra.warnings.push(`${a.name} (${a.width}mm) is wider than its ${m.width}mm space.`);
         }
       }
@@ -492,7 +549,7 @@ export function buildRun(run: Run, cat: Catalog, pricing: PricingSettings): RunB
         if (a) {
           applCount.set(a.id, (applCount.get(a.id) ?? 0) + 1);
           const y = (m.wallBottom ?? run.wallBottom) + (m.wall ? 0 : (m.wallHeight || run.wallHeight) - a.height);
-          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: Math.max(run.counterHeight + 550, y), z: 0, w: Math.min(a.width, m.width), h: a.height, d: a.depth }, kind: 'appliance', applianceId: a.id });
+          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: Math.max(run.counterHeight + 550, y), z: 0, w: Math.min(a.width, m.width), h: a.height, d: a.depth }, kind: 'appliance', applianceId: a.id, color: run.applianceColor || null });
         }
       }
       // panels above wall / tall units up to the ceiling

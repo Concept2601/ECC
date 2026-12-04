@@ -144,7 +144,15 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
 
   const handle = acc(u.handleId);
   let handlePcsPush = 0;
-  const addHandle = (frontWidth: number) => {
+  /** the handle on one front: its own choice, else the compartment's, else the cabinet's ('none' = no handle) */
+  const handleIdFor = (sec: Section, idx: number): string | null => sec.frontHandles?.[idx] || sec.handleId || u.handleId;
+  /** meta for a front with its handle */
+  const hMeta = (sec: Section, idx: number): Pick<BoxMeta, 'handle' | 'handleId'> => {
+    const id = handleIdFor(sec, idx);
+    return { handle: id !== 'none', handleId: id && id !== 'none' && id !== u.handleId ? id : undefined };
+  };
+  const addHandle = (frontWidth: number, hid: string | null = u.handleId) => {
+    const handle = hid === 'none' ? undefined : acc(hid);
     if (!handle) return;
     if (handle.unit === 'm') addHw('handle', handle.id, frontWidth / 1000, 'Handle profile');
     else {
@@ -431,26 +439,27 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
       if (s.opening === 'pair') {
         const dw = (fw - GAP) / 2;
         ([['left', fx0], ['right', fx0 + dw + GAP]] as const).forEach(([side, dx]) => {
-          makePanel('Door', material, dx, fy0, dw, fh, fz, { ref, hinge: side, handle: true });
+          const hi = side === 'left' ? 0 : 1;
+          makePanel('Door', material, dx, fy0, dw, fh, fz, { ref, hinge: side, ...hMeta(s, hi) });
           const hn = hingesForDoor(fh);
           addHw('hinge', hingeAcc?.id, hn, `Door hinges (${fit})`);
           hinges += hn;
-          addHandle(dw);
+          addHandle(dw, handleIdFor(s, hi));
         });
       } else if (s.opening === 'up' || s.opening === 'down') {
-        makePanel(s.opening === 'up' ? 'Lift-up flap' : 'Drop-down flap', material, fx0, fy0, fw, fh, fz, { ref, hinge: s.opening === 'up' ? 'top' : 'bottom', handle: true });
+        makePanel(s.opening === 'up' ? 'Lift-up flap' : 'Drop-down flap', material, fx0, fy0, fw, fh, fz, { ref, hinge: s.opening === 'up' ? 'top' : 'bottom', ...hMeta(s, 0) });
         const hn = fw > 900 ? 3 : 2;
         addHw('hinge', hingeAcc?.id, hn, 'Flap hinges');
         hinges += hn;
         if (s.opening === 'up') addHw('stay', u.stayId, fw > 600 ? 2 : 1, 'Lift-up stays');
         else addHw('stay', 'st-drop', 2, 'Drop-down stays');
-        addHandle(fw);
+        addHandle(fw, handleIdFor(s, 0));
       } else {
-        makePanel('Door', material, fx0, fy0, fw, fh, fz, { ref, hinge: s.opening, handle: true });
+        makePanel('Door', material, fx0, fy0, fw, fh, fz, { ref, hinge: s.opening, ...hMeta(s, 0) });
         const hn = hingesForDoor(fh);
         addHw('hinge', hingeAcc?.id, hn, `Door hinges (${fit})`);
         hinges += hn;
-        addHandle(fw);
+        addHandle(fw, handleIdFor(s, 0));
       }
     } else if (kind === 'sliding') {
       const roller = acc('ro-mini') ?? acc(u.rollerId);
@@ -458,15 +467,15 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
       addHw('stopper', 't-stopper', 2, 'Door stoppers at the track ends');
       if (s.slide === 'bypass') {
         const pw = fw / 2 + 15;
-        makePanel('Sliding door', s.doorMaterial, fx0, fy0, pw, fh, fz + ft + 4, { ref, slide: 'right', handle: true });
-        makePanel('Sliding door', s.doorMaterial, fx1 - pw, fy0, pw, fh, fz, { ref, slide: 'left', handle: true });
+        makePanel('Sliding door', s.doorMaterial, fx0, fy0, pw, fh, fz + ft + 4, { ref, slide: 'right', ...hMeta(s, 0) });
+        makePanel('Sliding door', s.doorMaterial, fx1 - pw, fy0, pw, fh, fz, { ref, slide: 'left', ...hMeta(s, 1) });
         addHw('roller', roller?.id, 2, 'Sliding rollers');
-        addHandle(pw);
-        addHandle(pw);
+        addHandle(pw, handleIdFor(s, 0));
+        addHandle(pw, handleIdFor(s, 1));
       } else {
-        makePanel('Sliding door', s.doorMaterial, fx0, fy0, fw, fh, fz, { ref, slide: s.slide, handle: true });
+        makePanel('Sliding door', s.doorMaterial, fx0, fy0, fw, fh, fz, { ref, slide: s.slide, ...hMeta(s, 0) });
         addHw('roller', roller?.id, 1, 'Sliding rollers');
-        addHandle(fw);
+        addHandle(fw, handleIdFor(s, 0));
       }
     } else if (kind === 'appliance') {
       const a = appl(s.applianceId);
@@ -480,11 +489,11 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
         const aw = Math.min(bw - 4, a.width);
         const ah = Math.min(sh - 4, a.height);
         const integrated = /integrated/i.test(a.variant);
-        applR.push({ applianceId: a.id, ref, box: { x: bx + (bw - aw) / 2, y: sy + (sh - ah) / 2, z: Math.max(backT, Dc + ft - a.depth), w: aw, h: ah, d: Math.min(a.depth, Dc + ft - backT), meta: { ref } } });
+        applR.push({ applianceId: a.id, ref, color: s.applianceColor ?? null, box: { x: bx + (bw - aw) / 2, y: sy + (sh - ah) / 2, z: Math.max(backT, Dc + ft - a.depth), w: aw, h: ah, d: Math.min(a.depth, Dc + ft - backT), meta: { ref } } });
         // fridges stand in an open housing unless you ask for a door; other integrated appliances get one
         if (s.applianceDoor ?? (integrated && a.category !== 'fridge')) {
-          makePanel('Appliance door panel', 'wood', fx0, fy0, fw, fh, Dc, { ref, handle: true });
-          addHandle(fw);
+          makePanel('Appliance door panel', 'wood', fx0, fy0, fw, fh, Dc, { ref, ...hMeta(s, 0) });
+          addHandle(fw, handleIdFor(s, 0));
         }
       } else warnings.push(`Bay ${i + 1}: choose an appliance for the appliance compartment.`);
     } else if (kind === 'drawer') {
@@ -498,7 +507,7 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
         const dy = fy0 + k * (dh + GAP);
         const door = `d${doorSeq++}`;
         const meta: BoxMeta = { ref, door, drawer: true };
-        addPart('Drawer front', 'drawerFront', 'board', fm, fw, dh, ft, 2 * (fw + dh), eFront, { x: fx0, y: dy, z: fz, w: fw, h: dh, d: ft, meta: { ...meta, handle: true } });
+        addPart('Drawer front', 'drawerFront', 'board', fm, fw, dh, ft, 2 * (fw + dh), eFront, { x: fx0, y: dy, z: fz, w: fw, h: dh, d: ft, meta: { ...meta, ...hMeta(s, k) } });
         const boxH = clamp(dh - 50, 60, 250);
         const boxW = bw - DRAWER_CLEAR;
         const bx0 = bx + DRAWER_CLEAR / 2;
@@ -512,7 +521,7 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
         joints += 4;
         runnerPairs++;
         if (runner) addHw('runner', runner.id, 1, `Drawer runners ${runner.size}`);
-        addHandle(fw);
+        addHandle(fw, handleIdFor(s, k));
       }
     }
   };
@@ -599,7 +608,7 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
     let z0 = ta.frontGap != null ? frontEdge - ta.frontGap - a.depth : Math.max(backEdge + ddNeed, Math.min(centred, frontEdge - 50 - a.depth));
     // never past the front edge
     z0 = Math.min(z0, frontEdge - a.depth);
-    applR.push({ applianceId: a.id, box: { x: x0, y: surfaceY, z: z0, w: a.width, h: a.height, d: a.depth } });
+    applR.push({ applianceId: a.id, color: ta.color ?? null, box: { x: x0, y: surfaceY, z: z0, w: a.width, h: a.height, d: a.depth } });
     const toFront = Math.round(frontEdge - (z0 + a.depth));
     if (toFront < 50) warnings.push(`${a.name} is only ${toFront}mm from the worktop front edge (50mm minimum).`);
     if (ctx.topY == null) {

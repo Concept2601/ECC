@@ -2,6 +2,22 @@
 
 _En-Quote was called WoodQuote by 2601 up to version 2.3._
 
+## 3.3.0 — Counters without cabinets, floating corner cupboards, bar fridges, appliance colours and realistic 3D appliances (2026-12-04)
+
+### Added
+- Counter without cabinets: a worktop on its own, held up by the wall (concealed steel brackets), by stone waterfall ends (granite / marble left as is for its look), or cladded on the front and ends in stone, a board, or wall slats. Add it from Island, row, slats… › Counter only, from a group, or from the room palette
+- Floating corner wall cupboards with no base cabinet underneath: on a kitchen corner choose “No base cabinet – corner wall cupboard only” (and add the base back any time), or insert “Corner wall cupboard only” as a custom position
+- Bar fridges: 46 L solid door, 90 L and 120 L glass door, 120 L stainless door and twin glass door 220 L, with lit shelves of drinks behind the glass
+- Appliance colours: stainless (brushed or polished), black stainless, graphite, silver, gloss or matte black, gloss or matte white, cream, champagne and copper, or any custom colour in matte, satin or gloss — for the whole kitchen (Kitchen settings › Appliance colour) or for each appliance on its own
+- Different handles on one door or drawer: in a compartment choose handles for that compartment, or for any single door or drawer (e.g. the top drawer only, or no handle on one door of a pair); the rest of the cabinet keeps its handles and the hardware list and price follow
+- 3D model library (Price lists › Appliances): import GLB, glTF or OBJ models downloaded from Poliigon, Innerscene, BIMobject or Zeel Project (links included) and link them to appliances; they are drawn in every 3D view, render and video at the appliance's size, with a quarter-turn button for models that face the wrong way
+- Light control on every 3D view (sun button): brightness, reflections and sun strength, remembered on this device
+
+### Updated
+- Realistic appliances in 3D: rounded bodies, separate doors with shadow gaps, bar handles on stand-offs, knobs with pointers, lit displays, oven windows, cast-iron pan supports, chrome porthole doors, kick grilles, water dispensers, baffle filters and lights under hoods, and a fine brushed grain on stainless steel
+- Matte and gloss finishes are now clearly different in 3D: matte scatters light with almost no reflection, gloss is a sharp lacquer that mirrors the room
+- Free-standing spaces in a kitchen can hold under-counter appliances such as bar fridges
+
 ## 3.2.3 — Fixed: freezing and crashes while entering kitchen measurements (2026-12-03)
 
 ### Fixed

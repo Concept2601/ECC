@@ -42,6 +42,12 @@ export const defaultAppliances = (): Appliance[] => [
   { id: 'ap-fr-french', category: 'fridge', name: 'French door fridge', variant: 'French door', width: 910, height: 1800, depth: 730, price: 1450, color: '#c8ccd0', placement: 'freestanding' },
   { id: 'ap-fr-int', category: 'fridge', name: 'Integrated fridge-freezer', variant: 'Integrated', width: 560, height: 1770, depth: 550, price: 820, color: '#e4e4e7', placement: 'inbuilt' },
   { id: 'ap-fr-under', category: 'fridge', name: 'Under-counter fridge', variant: 'Under counter', width: 600, height: 820, depth: 580, price: 340, color: '#d9dde1', placement: 'inbuilt' },
+  // bar fridges (3.3)
+  { id: 'ap-bar-46', category: 'fridge', name: 'Bar fridge 46 L (solid door)', variant: 'Bar fridge', width: 440, height: 510, depth: 470, price: 160, color: '#1e1e20', placement: 'freestanding' },
+  { id: 'ap-bar-90g', category: 'fridge', name: 'Bar fridge 90 L glass door', variant: 'Bar fridge', width: 480, height: 840, depth: 520, price: 290, color: '#1e1e20', placement: 'inbuilt' },
+  { id: 'ap-bar-120g', category: 'fridge', name: 'Bar fridge 120 L glass door (under counter)', variant: 'Bar fridge', width: 600, height: 850, depth: 570, price: 380, color: '#1e1e20', placement: 'inbuilt' },
+  { id: 'ap-bar-120s', category: 'fridge', name: 'Bar fridge 120 L stainless door (under counter)', variant: 'Bar fridge', width: 600, height: 850, depth: 570, price: 360, color: '#c4c8cd', placement: 'inbuilt' },
+  { id: 'ap-bar-dual', category: 'fridge', name: 'Bar fridge twin glass doors 220 L', variant: 'Bar fridge', width: 900, height: 860, depth: 570, price: 690, color: '#1e1e20', placement: 'inbuilt' },
   { id: 'ap-wine', category: 'wineCooler', name: 'Wine cooler 30 bottle', variant: 'Under counter', width: 300, height: 820, depth: 570, price: 420, color: '#18181b', placement: 'inbuilt' },
   { id: 'ap-hood-chimney', category: 'hood', name: 'Chimney extractor hood', variant: 'Chimney', width: 600, height: 700, depth: 480, price: 240, color: '#b5b9be', placement: 'freestanding' },
   { id: 'ap-hood-built', category: 'hood', name: 'Built-in (integrated) hood', variant: 'Built-in', width: 560, height: 180, depth: 280, price: 170, color: '#b5b9be', placement: 'inbuilt' },
@@ -69,7 +75,7 @@ export const defaultAppliances = (): Appliance[] => [
 ];
 
 /** Built-in library items added after 2.1, offered once to libraries saved by older versions. */
-export const DEFAULTS_ADDED_LATER = ['fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
+export const DEFAULTS_ADDED_LATER = ['ap-bar-46', 'ap-bar-90g', 'ap-bar-120g', 'ap-bar-120s', 'ap-bar-dual', 'fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
 
 
 export const defaultCatalog = (): Catalog => ({

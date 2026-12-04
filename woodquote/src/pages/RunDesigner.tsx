@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Copy, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
+import ApplianceLookPicker from '../components/ApplianceLookPicker';
 import { useState } from 'react';
 import { uid } from '../lib/util';
 import { boardColour } from '../lib/finishes';
@@ -9,7 +10,7 @@ import Viewer3D from '../components/Viewer3D';
 import ApplianceSelect from '../components/ApplianceSelect';
 import TopApplianceField from '../components/TopApplianceField';
 import { useMoney, useQuoteCalc } from '../hooks';
-import { activeLegs, retypeModule, cornerOwner, setCornerOwner, applyRunMaterials, CUSTOM_KINDS, customModule, ensureLegs, fillerHeight, legRemaining, BASE_TEMPLATES, type CustomKind, type CustomSpec, baseModule, GAP_TEMPLATES, gapModule, LEG_LABELS, legLength, RUN_SHAPE_LABELS, runUnits, setWallTemplate, syncRun, TALL_TEMPLATES, tallModule, WALL_TEMPLATES, type BaseTemplate, type GapTemplate, type TallTemplate, type WallTemplate } from '../lib/runs';
+import { activeLegs, dropCornerBase, addCornerBase, retypeModule, cornerOwner, setCornerOwner, applyRunMaterials, CUSTOM_KINDS, customModule, ensureLegs, fillerHeight, legRemaining, BASE_TEMPLATES, type CustomKind, type CustomSpec, baseModule, GAP_TEMPLATES, gapModule, LEG_LABELS, legLength, RUN_SHAPE_LABELS, runUnits, setWallTemplate, syncRun, TALL_TEMPLATES, tallModule, WALL_TEMPLATES, type BaseTemplate, type GapTemplate, type TallTemplate, type WallTemplate } from '../lib/runs';
 import type { Catalog, Run, RunModule, RunShape } from '../lib/types';
 import { useStore } from '../store';
 
@@ -518,6 +519,27 @@ export default function RunDesigner() {
                           </select>
                         </Field>
                         <p className="col-span-2 text-xs text-stone-600">Width above is Width A along this wall. The cupboard above becomes a matching corner wall cupboard.</p>
+                        <button className="btn-secondary col-span-2 text-xs" onClick={() => up((r) => dropCornerBase(findMod(r, sel.m.id)!.m, r))}>
+                          No base cabinet – corner wall cupboard only
+                        </button>
+                      </div>
+                    )}
+                    {!sel.m.base && sel.m.wall?.corner && (
+                      <div className="grid grid-cols-2 gap-2 rounded-xl bg-brand-50 p-2">
+                        <p className="col-span-2 text-xs font-medium text-stone-700">Floating corner wall cupboard (nothing underneath)</p>
+                        <Field label="Width B (along the next wall)">
+                          <NumInput value={sel.m.cornerB || sel.m.wall.corner.widthB} min={1} suffix="mm" onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.cornerB = Math.max(1, v)))} />
+                        </Field>
+                        <Field label="Corner style">
+                          <select className="input" value={sel.m.wall.corner.style} onChange={(e) => up((r) => { const m = findMod(r, sel.m.id)!.m; m.wall!.corner!.style = e.target.value as 'L' | 'square' | 'diagonal'; })}>
+                            <option value="square">Square</option>
+                            <option value="L">L – two doors</option>
+                            <option value="diagonal">Diagonal</option>
+                          </select>
+                        </Field>
+                        <button className="btn-secondary col-span-2 text-xs" onClick={() => up((r) => addCornerBase(findMod(r, sel.m.id)!.m, r))}>
+                          <Plus size={14} /> Add a corner base cabinet underneath
+                        </button>
                       </div>
                     )}
                     {sel.m.kind === 'base' && (
@@ -567,8 +589,9 @@ export default function RunDesigner() {
                           <TextInput value={sel.m.gapLabel} onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.gapLabel = v))} />
                         </Field>
                         <Field label="Free-standing appliance">
-                          <ApplianceSelect value={sel.m.gapApplianceId} none="Empty space" onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.gapApplianceId = v))} filter={(a) => a.placement === 'freestanding' && a.category !== 'hood'} />
+                          <ApplianceSelect value={sel.m.gapApplianceId} none="Empty space" onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.gapApplianceId = v))} filter={(a) => a.placement !== 'top' && a.category !== 'hood'} />
                         </Field>
+                        {sel.m.gapApplianceId && <ApplianceLookPicker value={sel.m.gapColor} inherit="Kitchen's appliance colour" onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.gapColor = v))} />}
                       </>
                     )}
                     {sel.m.kind === 'base' && sel.m.base && <TopApplianceField unit={sel.m.base} up={(fn) => up((r) => { const b = findMod(r, sel.m.id)!.m.base; if (b) fn(b); })} />}
@@ -669,6 +692,10 @@ export default function RunDesigner() {
                     <TextInput multiline value={run.notes} onChange={(v) => up((r) => (r.notes = v))} />
                   </Field>
                 </div>
+              </Card>
+              <Card title="Appliance colour">
+                <ApplianceLookPicker label="Every appliance in this kitchen (unless one has its own)" value={run.applianceColor} onChange={(v) => up((r) => (r.applianceColor = v))} />
+                <p className="mt-1 text-xs text-stone-500">Stainless, black, white, graphite and more, or any custom colour in matte, satin or gloss. Change one appliance on its own by selecting it.</p>
               </Card>
               <Card title="Heights & depths">
                 <div className="grid grid-cols-2 gap-3">

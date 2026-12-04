@@ -21,7 +21,11 @@ export interface Prefs {
   trade: Trade;
   /** show the workspace chooser every time the app opens */
   showLauncher: boolean;
+  /** 3D view lighting: brightness (exposure), reflections (environment) and sun strength, 1 = standard */
+  viewLight?: { exposure: number; reflections: number; sun: number };
 }
+
+export const VIEW_LIGHT_DEFAULT = { exposure: 1, reflections: 1, sun: 1 };
 
 export type RenderQuality = 'saver' | 'balanced' | 'high' | 'max';
 export const RENDER_QUALITY: Record<RenderQuality, { label: string; note: string; pixelRatio: number; antialias: boolean; shadows: number; gpu: 'low-power' | 'default' | 'high-performance' }> = {

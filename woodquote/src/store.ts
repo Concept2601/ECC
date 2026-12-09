@@ -44,6 +44,14 @@ export const defaultIds = (d: Catalog = defaultCatalog()) => [d.boards, d.counte
  * Libraries saved before this was tracked are treated as having seen every
  * current built-in item, so nothing deleted comes back.
  */
+/** 3.2.8 shipped the weight-spring pull-out under a basket name; it is a pull-down shelf on gas struts. */
+const OLD_SPRING = 'Weight-spring pull-out (spring-balanced, soft-close, 2 baskets)';
+const renamedSpring = <T extends { id: string; name: string }>(a: T): T => {
+  if (a.id !== 'in-spring' || a.name !== OLD_SPRING) return a;
+  const d = defaultCatalog().accessories.find((x) => x.id === 'in-spring');
+  return d ? ({ ...a, name: d.name, size: d.size, minWidth: d.minWidth, maxLoadKg: d.maxLoadKg } as T) : a;
+};
+
 export function mergeCatalog(c: Partial<Catalog>): Catalog {
   const d = defaultCatalog();
   const all = defaultIds(d);
@@ -60,7 +68,7 @@ export function mergeCatalog(c: Partial<Catalog>): Catalog {
   // a library with no boards at all cannot price anything, so that one list is refilled
   const boards = (c.boards?.length ? mergeList(c.boards, d.boards) : d.boards).map((b) => ({ ...b, finish: b.finish ?? (/gloss/i.test(b.name) ? 'gloss' : 'matte') }));
   const countertops = mergeList(c.countertops, d.countertops).map((t) => ({ ...t, finish: t.finish ?? 'satin' }));
-  return { boards, countertops, edging: mergeList(c.edging, d.edging), glass: mergeList(c.glass, d.glass), aluminium: mergeList(c.aluminium, d.aluminium), accessories: mergeList(c.accessories, d.accessories), appliances: mergeList(c.appliances, d.appliances), finishes: mergeList(c.finishes, d.finishes ?? []).filter((f) => !PAINTED_FINISH_IDS.includes(f.id)), ceilingProducts: mergeList(c.ceilingProducts, d.ceilingProducts ?? []), tiles: mergeList(c.tiles, d.tiles ?? []), tileSupplies: mergeList(c.tileSupplies, d.tileSupplies ?? []), defaultsSeen: [...new Set([...seen, ...all])] };
+  return { boards, countertops, edging: mergeList(c.edging, d.edging), glass: mergeList(c.glass, d.glass), aluminium: mergeList(c.aluminium, d.aluminium), accessories: mergeList(c.accessories, d.accessories).map(renamedSpring), appliances: mergeList(c.appliances, d.appliances), finishes: mergeList(c.finishes, d.finishes ?? []).filter((f) => !PAINTED_FINISH_IDS.includes(f.id)), ceilingProducts: mergeList(c.ceilingProducts, d.ceilingProducts ?? []), tiles: mergeList(c.tiles, d.tiles ?? []), tileSupplies: mergeList(c.tileSupplies, d.tileSupplies ?? []), defaultsSeen: [...new Set([...seen, ...all])] };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

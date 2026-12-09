@@ -383,7 +383,11 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
     if (s.insertId) {
       const ins = acc(s.insertId);
       if (ins) {
-        addHw('insert', ins.id, 1, 'Pull-out / organiser');
+        addHw('insert', ins.id, 1, ins.maxLoadKg ? `Pull-down shelf — gas struts both sides, load limit ${ins.maxLoadKg} kg` : 'Pull-out / organiser');
+        if (ins.maxLoadKg) {
+          if (!wall) warnings.push(`Bay ${i + 1}: ${ins.name} is made for wall cabinets — it pulls down and springs back up.`);
+          if (sh < 500) warnings.push(`Bay ${i + 1}: the pull-down shelf needs about 500mm clear height (this compartment is ${Math.round(sh)}mm).`);
+        }
         if (ins.minWidth && bw < ins.minWidth) warnings.push(`Bay ${i + 1}: ${ins.name} needs at least ${ins.minWidth}mm clear width.`);
         inserts.push({ accessoryId: ins.id, box: { x: bx + 15, y: sy + 15, z: backT + 15, w: bw - 30, h: sh - 30, d: cd - 50, meta: { ref } }, ref });
       }

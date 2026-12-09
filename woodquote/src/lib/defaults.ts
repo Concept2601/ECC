@@ -200,7 +200,7 @@ export const defaultCatalog = (): Catalog => ({
     acc({ id: 'in-cutlery', category: 'insert', name: 'Cutlery tray insert', size: 'cut to fit', minWidth: 300, price: 12 }),
     acc({ id: 'in-bin-single', category: 'insert', name: 'Single bin pull-out 35 L (lid lifts as it opens)', size: '300mm', minWidth: 280, price: 48 }),
     acc({ id: 'in-bin-triple', category: 'insert', name: 'Recycling bin pull-out (3 sorting bins)', size: '600mm', minWidth: 560, price: 95 }),
-    acc({ id: 'in-spring', category: 'insert', name: 'Weight-spring pull-out (spring-balanced, soft-close, 2 baskets)', size: '150–300mm', minWidth: 150, price: 120 }),
+    acc({ id: 'in-spring', category: 'insert', name: 'Pull-down shelf, gas struts both sides (wall cabinet, springs back up, max 12 kg)', size: '450–900mm wide, 2 tiers', minWidth: 450, maxLoadKg: 12, price: 120 }),
     acc({ id: 'in-hanger', category: 'insert', name: 'Hanger pull-out (telescopic wardrobe rail)', size: '300–500mm deep', minWidth: 60, price: 28 }),
     acc({ id: 'in-bottle', category: 'insert', name: 'Bottle pull-out', size: '200mm', minWidth: 190, price: 34 }),
     // lighting

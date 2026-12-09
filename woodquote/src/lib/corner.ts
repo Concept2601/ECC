@@ -46,7 +46,7 @@ export function buildCornerUnit(u: Unit, cat: Catalog, pricing: PricingSettings)
   const Dc = D - ft; // carcass depth behind overlay doors
   const cd = Dc - backT;
   const right = c.hand === 'right';
-  if (B < D + 100) warnings.push(`Width B (${B}mm) should be at least the depth + 100mm (${D + 100}mm).`);
+  if (B < D + 100 && c.style !== 'blind') warnings.push(`Width B (${B}mm) should be at least the depth + 100mm (${D + 100}mm).`);
   if (A < D + 100) warnings.push(`Width A (${A}mm) should be at least the depth + 100mm (${D + 100}mm).`);
   if (carcassH < 2 * t + 50) warnings.push('Corner cupboard is too short for its base / top settings.');
 

@@ -496,14 +496,14 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
   if (opt.decor) root.add(unitDecor(unit, build));
   for (const ins of build.inserts) {
     const acc = cat.accessories.find((x) => x.id === ins.accessoryId);
-    const o = insertObject(ins.accessoryId, acc?.name ?? '', ins.box);
+    const o = insertObject(ins.accessoryId, acc?.name ?? '', ins.box, !!opt.openDoors);
     if (ins.ref) o.traverse((c) => (c.userData.ref = ins.ref));
     root.add(o);
   }
   for (const ap of build.appliances) {
     const a = cat.appliances.find((x) => x.id === ap.applianceId);
     if (!a) continue;
-    const o = applianceObject(a, ap.box, ap.color || opt.applianceColor);
+    const o = applianceObject(a, ap.box, ap.color || opt.applianceColor, !!opt.openDoors);
     if (ap.ref) o.traverse((c) => (c.userData.ref = ap.ref));
     root.add(o);
     const dec = opt.decor ? applianceDecor(a, ap.box) : null;
@@ -648,7 +648,7 @@ export function buildRunObject(run: Run, rb: RunBuild, cat: Catalog, opt: SceneO
       } else g.add(boxMesh(ep.box, panelMaterial(cat, b)));
     } else {
       const a = cat.appliances.find((x) => x.id === ep.applianceId);
-      if (a) g.add(applianceObject(a, ep.box, ep.color));
+      if (a) g.add(applianceObject(a, ep.box, ep.color, !!opt.openDoors));
       const dec = a && opt.decor ? applianceDecor(a, ep.box) : null;
       if (dec) g.add(dec);
     }
@@ -693,7 +693,7 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
       const ap = pieceAppliance(piece, cat);
       if (ap) {
         const bx = { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth };
-        o = applianceObject(ap, bx, piece.color);
+        o = applianceObject(ap, bx, piece.color, !!opt.openDoors);
         const dec = opt.decor ? applianceDecor(ap, bx) : null;
         if (dec) o.add(dec);
       }

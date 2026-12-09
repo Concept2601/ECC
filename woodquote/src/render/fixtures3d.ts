@@ -12,11 +12,12 @@ const chrome = new THREE.MeshPhysicalMaterial({ color: '#d7dbe0', metalness: 1, 
 const steel = new THREE.MeshPhysicalMaterial({ color: '#c9cdd2', metalness: 0.9, roughness: 0.32, envMapIntensity: 1.2 });
 const steelDark = new THREE.MeshPhysicalMaterial({ color: '#9aa0a6', metalness: 0.85, roughness: 0.4 });
 const plastic = new THREE.MeshStandardMaterial({ color: '#5b6066', roughness: 0.55 });
+const strutBody = new THREE.MeshStandardMaterial({ color: '#1d1f22', metalness: 0.4, roughness: 0.35 });
 const drainMat = new THREE.MeshStandardMaterial({ color: '#1f2226', roughness: 0.4, metalness: 0.5 });
 const glassGreen = new THREE.MeshPhysicalMaterial({ color: '#2f5a3a', roughness: 0.05, transmission: 0.3, transparent: true, opacity: 0.85 });
 const glassAmber = new THREE.MeshPhysicalMaterial({ color: '#6b3a1a', roughness: 0.05, transmission: 0.3, transparent: true, opacity: 0.85 });
 
-for (const m of [chrome, steel, steelDark, plastic, drainMat, glassGreen, glassAmber]) m.userData.shared = true;
+for (const m of [chrome, steel, steelDark, plastic, strutBody, drainMat, glassGreen, glassAmber]) m.userData.shared = true;
 
 const box = (g: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
   if (w <= 0 || h <= 0 || d <= 0) return;
@@ -232,7 +233,8 @@ function moulded(g: THREE.Group, x: number, y: number, z: number, w: number, h: 
 }
 
 /** Pull-outs and organisers, by catalogue id (falls back to wire baskets). */
-export function insertObject(id: string, name: string, b: Box3): THREE.Group {
+/** An insert in its compartment; open (doors open) slides pull-outs forward and lowers pull-down shelves. */
+export function insertObject(id: string, name: string, b: Box3, open = false): THREE.Group {
   const g = new THREE.Group();
   const key = `${id} ${name}`.toLowerCase();
   if (/in-bin-single|single bin/.test(key)) {
@@ -252,27 +254,62 @@ export function insertObject(id: string, name: string, b: Box3): THREE.Group {
       const x = b.x + 10 + i * (bw + 10);
       moulded(g, x, b.y + 10, b.z + b.d * 0.1, bw, bh, b.d * 0.8, c, null);
     });
-  } else if (/in-spring|weight-spring/.test(key)) {
-    // narrow pull-out with two baskets; a coil spring on a gas strut balances the load
-    const n = 2;
-    for (let k = 0; k < n; k++) basket(g, b.x + 8, b.y + 30 + (k * (b.h - 60)) / n, b.z + 10, b.w - 16, Math.min(130, (b.h / n) * 0.5), b.d - 20, 2.5);
-    rod(g, V(b.x + 4, b.y, b.z + b.d - 6), V(b.x + 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
-    rod(g, V(b.x + b.w - 4, b.y, b.z + b.d - 6), V(b.x + b.w - 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
-    // the spring: a helix beside the back post
-    const sx = b.x + b.w - 14;
-    const sz = b.z + 30;
-    const turns = 14;
-    const h0 = b.y + b.h * 0.15;
-    const h1 = b.y + b.h * 0.7;
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= turns * 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      pts.push(V(sx + Math.cos(a) * 9, h0 + ((h1 - h0) * i) / (turns * 16), sz + Math.sin(a) * 9));
+  } else if (/in-spring|weight-spring|pull-down|pulldown/.test(key)) {
+    // pull-down shelf for a wall cabinet: a two-tier frame on parallel swing arms with a
+    // gas strut on each side wall. Closed it is stowed inside; open it hangs pulled down
+    // in front of the cabinet, where the struts lift it back up when it is let go.
+    const side = 34; // room for the arms and struts on each side
+    const fw = Math.max(120, b.w - side * 2);
+    const fx = b.x + side;
+    const fd = Math.min(b.d - 40, 260);
+    const tierH = Math.min(220, (b.h - 120) / 2);
+    const fz = open ? b.z + b.d + 60 : b.z + b.d - fd - 10;
+    const y0 = open ? b.y - tierH - 40 : b.y + 40;
+    const y1 = y0 + tierH;
+    // two trays: a solid floor with a low chrome gallery
+    for (const yy of [y0, y1]) {
+      box(g, fx, yy, fz, fw, 4, fd, steel);
+      basket(g, fx, yy, fz, fw, 55, fd, 2.5);
     }
-    const spring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 1.8, 6, false), chrome);
-    g.add(spring);
-    rod(g, V(sx, b.y + 10, sz), V(sx, h0, sz), 5, steelDark);
-    rod(g, V(sx, h1, sz), V(sx, b.y + b.h - 10, sz), 4, steelDark);
+    // frame uprights and the pull-down handle along the top front
+    for (const xx of [fx, fx + fw]) for (const zz of [fz, fz + fd]) rod(g, V(xx, y0, zz), V(xx, y1 + 55, zz), 4, chrome);
+    rod(g, V(fx - 6, y1 + 110, fz + fd + 12), V(fx + fw + 6, y1 + 110, fz + fd + 12), 7, chrome);
+    for (const xx of [fx, fx + fw]) rod(g, V(xx, y1 + 55, fz + fd), V(xx, y1 + 110, fz + fd + 12), 5, chrome);
+    for (const sx of [b.x + 3, b.x + b.w - 3]) {
+      const inward = sx < b.x + b.w / 2 ? 1 : -1;
+      const ax = sx + inward * 10; // arm plane
+      const tx = sx + inward * 22; // strut plane
+      // mounting plate screwed to the side wall
+      box(g, sx - 2, b.y + b.h * 0.15, b.z + 10, 4, b.h * 0.6, b.d - 30, steelDark);
+      // two parallel swing arms from the plate to the frame side (it stays level as it swings)
+      const p1 = V(ax, b.y + b.h * 0.62, b.z + b.d - 50);
+      const p2 = V(ax, b.y + b.h * 0.62 - 110, b.z + b.d - 50);
+      const q1 = V(ax, y1 + 40, fz + 30);
+      const q2 = V(ax, y1 - 70, fz + 30);
+      // side links on the frame carry the arm ends
+      rod(g, V(ax, y0 + 20, fz + 30), V(ax, y1 + 60, fz + 30), 5, steelDark);
+      rod(g, V(ax, y0 + 20, fz + 30), V(inward > 0 ? fx : fx + fw, y0 + 20, fz + 30), 4, steelDark);
+      rod(g, p1, q1, 7, steelDark);
+      rod(g, p2, q2, 7, steelDark);
+      for (const p of [p1, p2, q1, q2]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 10, 12), chrome);
+        pin.rotation.z = Math.PI / 2;
+        pin.position.copy(p);
+        g.add(pin);
+      }
+      // gas strut: black cylinder from the plate low at the back, chrome piston rod to the
+      // lower arm; pulled down the rod runs out and the strut pushes it home again
+      const s0 = V(tx, b.y + b.h * 0.25, b.z + 40);
+      const s1 = p2.clone().lerp(q2, 0.4).setX(tx);
+      const split = s0.clone().lerp(s1, open ? 0.45 : 0.7);
+      rod(g, s0, split, 10, strutBody);
+      rod(g, split, s1, 4, chrome);
+      for (const p of [s0, s1]) {
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(8, 12, 8), steelDark);
+        ball.position.copy(p);
+        g.add(ball);
+      }
+    }
   } else if (/in-hanger|hanger pull/.test(key)) {
     // telescopic rail under the top, running front to back, pulled half out with three hangers
     const y = b.y + b.h - 30;
@@ -353,5 +390,7 @@ export function insertObject(id: string, name: string, b: Box3): THREE.Group {
     rod(g, V(b.x + 4, b.y, b.z + b.d - 6), V(b.x + 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
     rod(g, V(b.x + b.w - 4, b.y, b.z + b.d - 6), V(b.x + b.w - 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
   }
+  // with the doors open, pull-outs on runners come out with them
+  if (open && !/in-spring|weight-spring|pull-down|pulldown|in-hanger|hanger pull|carousel|lazy/.test(key)) g.position.z += b.d * 0.6;
   return g;
 }

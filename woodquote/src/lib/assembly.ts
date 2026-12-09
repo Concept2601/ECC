@@ -742,19 +742,91 @@ export const rowLength = (a: Assembly, cat: Catalog) => {
   return Math.round(b.x1 - b.x0);
 };
 
-export type RowPreset = 'kitchen' | 'bic' | 'wardrobe' | 'tv' | 'tv_marble' | 'display' | 'empty';
+export type RowPreset = 'kitchen' | 'bic' | 'bic_l' | 'bic_u' | 'wardrobe' | 'wardrobe_l' | 'wardrobe_u' | 'tv' | 'tv_marble' | 'display' | 'empty';
 export const ROW_PRESETS: { id: RowPreset; label: string; hint: string }[] = [
   { id: 'kitchen', label: 'Kitchen row', hint: 'Base cupboards under a worktop with wall cupboards above, for any wall' },
   { id: 'bic', label: 'BIC wall', hint: 'Built-in cupboards side by side, floor to ceiling' },
+  { id: 'bic_l', label: 'BIC – L-shape', hint: 'BICs / dresser along two walls; the rows meet in a blind corner with a reach-in door' },
+  { id: 'bic_u', label: 'BIC – U-shape', hint: 'BICs / dresser along three walls; blind corners with reach-in doors' },
   { id: 'wardrobe', label: 'Wardrobe wall', hint: 'Hinged wardrobes side by side' },
+  { id: 'wardrobe_l', label: 'Wardrobe – L-shape', hint: 'Wardrobes along two walls; the rows meet in a blind corner with a reach-in door' },
+  { id: 'wardrobe_u', label: 'Wardrobe – U-shape', hint: 'Wardrobes along three walls (walk-in); blind corners with reach-in doors' },
   { id: 'tv', label: 'TV wall unit', hint: 'TV stand between two tall displays, shelf above, slats behind the TV' },
   { id: 'tv_marble', label: 'TV wall unit – marble wall', hint: 'TV stand between two tall displays, a marble wall behind the TV' },
   { id: 'display', label: 'Display / shelving wall', hint: 'Open display units side by side' },
   { id: 'empty', label: 'Empty row', hint: 'Add your own cabinets one by one' },
 ];
 
-/** A row of cabinets for a wall `width` mm long and `height` mm high. */
-export function rowGroup(preset: RowPreset, width = 2400, height = 2400, cat?: Catalog): Assembly {
+/** L- and U-shaped presets: cabinets along two or three walls. */
+export const isShapedRow = (p: RowPreset) => /_l$|_u$/.test(p);
+
+/**
+ * BICs or wardrobes along two (L) or three (U) walls, with no corner cupboard
+ * between them: the back-wall row runs right into each corner and the side-wall
+ * row stands in front of it. The back row's end cabinet is a blind corner — the
+ * part behind the side row is closed by a blind panel and reached through the
+ * door beside it on wide-angle (reach-in) hinges. `width` = back wall,
+ * `side` = side walls measured from the back wall.
+ */
+function shapedGroup(preset: RowPreset, width: number, height: number, side: number): Assembly {
+  const label = ROW_PRESETS.find((p) => p.id === preset)?.label ?? 'Cabinets';
+  const g = newAssembly(label);
+  g.layout = 'free';
+  g.top = { ...g.top, countertopId: null };
+  const type: ProductType = preset.startsWith('wardrobe') ? 'wardrobe' : 'built_in';
+  const u3 = preset.endsWith('_u');
+  const D = createUnit(type).depth;
+  // the blind cabinet: its hidden part (the side row's depth + 50) plus a reach-in opening
+  const blindA = D + 50 + 550;
+  const place = (u: Unit, x: number, z: number, rot: number) => {
+    const p = unitPiece(u);
+    p.underTop = false;
+    p.x = Math.round(x);
+    p.z = Math.round(z);
+    p.rot = rot;
+    g.pieces.push(p);
+  };
+  const blindUnit = (hand: 'left' | 'right', name: string) => {
+    const u = createUnit(type);
+    u.name = name;
+    u.width = blindA;
+    u.height = Math.round(height);
+    u.hingeId = 'h-corner';
+    u.lights = [];
+    u.topBoardId = null;
+    u.corner = { widthB: D, style: 'blind', hand, shelves: 5, carousel: false, doorsA: 1 };
+    u.bays = [bay(1, [sec({ front: 'door', opening: hand === 'left' ? 'right' : 'left', shelves: 5 })])];
+    return u;
+  };
+  /** cabinets about 1000mm wide filling `len`, laid out by `at(offset, unit)` */
+  const fill = (len: number, wall: string, at: (off: number, u: Unit) => void) => {
+    if (len < 300) return;
+    const n = Math.max(1, Math.round(len / 1000));
+    const w = Math.round(len / n);
+    let off = 0;
+    for (let i = 0; i < n; i++) {
+      const u = createUnit(type);
+      u.width = i === n - 1 ? len - w * (n - 1) : w;
+      u.height = Math.round(height);
+      u.name = `${PRODUCT_LABEL[type]} – ${wall} ${i + 1}`;
+      at(off, u);
+      off += u.width;
+    }
+  };
+  // back wall: blind corner cabinet at the left end (and the right end for a U)
+  place(blindUnit('left', u3 ? 'Blind corner cabinet (left)' : 'Blind corner cabinet'), 0, 0, 0);
+  const x1 = u3 ? width - blindA : width;
+  fill(x1 - blindA, 'back wall', (off, u) => place(u, blindA + off, 0, 0));
+  if (u3) place(blindUnit('right', 'Blind corner cabinet (right)'), x1, 0, 0);
+  // side walls: in front of the back row's blind ends, facing into the room
+  fill(side - D, 'left wall', (off, u) => place(u, 0, side - off, 270));
+  if (u3) fill(side - D, 'right wall', (off, u) => place(u, width, D + off, 90));
+  return g;
+}
+
+/** A row of cabinets for a wall `width` mm long and `height` mm high (L / U shapes: side walls `side` long). */
+export function rowGroup(preset: RowPreset, width = 2400, height = 2400, cat?: Catalog, side = 1800): Assembly {
+  if (isShapedRow(preset)) return shapedGroup(preset, width, height, side);
   const label = ROW_PRESETS.find((p) => p.id === preset)?.label ?? 'Cabinet row';
   const g = newAssembly(label);
   g.layout = 'row';

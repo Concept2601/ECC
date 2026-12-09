@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StoneOptions } from './StoneOptions';
-import { addStool, applianceGroup, counterGroup, ISLAND_SIDES, islandGroup, newAssembly, ROW_PRESETS, rowGroup, slatGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
+import { addStool, applianceGroup, counterGroup, isShapedRow, ISLAND_SIDES, islandGroup, newAssembly, ROW_PRESETS, rowGroup, slatGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
 import type { Assembly } from '../lib/types';
 import { useStore } from '../store';
 import ApplianceSelect from './ApplianceSelect';
@@ -18,14 +18,14 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
   const [slatsOver, setSlatsOver] = useState(false);
   const [stools, setStools] = useState(0);
   const [row, setRow] = useState<RowPreset>('bic');
-  const [rowSize, setRowSize] = useState({ width: 2400, height: 2400 });
+  const [rowSize, setRowSize] = useState({ width: 2400, height: 2400, side: 1800 });
   const [slatBoard, setSlatBoard] = useState<string | null>(catalog.boards.find((b) => /walnut|oak/i.test(b.name))?.id ?? catalog.boards[0]?.id ?? null);
   const [support, setSupport] = useState<'wall' | 'clad' | 'waterfall'>('waterfall');
   const [appl, setAppl] = useState<string | null>(catalog.appliances.find((a) => a.placement !== 'top')?.id ?? null);
   const add = () => {
     let g: Assembly | null = null;
     if (mode === 'island') g = islandGroup({ width: size.width, depth: size.depth, height: size.height, sides, countertopId: top, seatingOverhang: sides === 1 ? size.seating : 0 });
-    else if (mode === 'row') g = rowGroup(row, rowSize.width, rowSize.height, catalog);
+    else if (mode === 'row') g = rowGroup(row, rowSize.width, rowSize.height, catalog, rowSize.side);
     else if (mode === 'slats') g = slatGroup(rowSize.width, rowSize.height, slatBoard ?? undefined);
     else if (mode === 'counter') {
       g = counterGroup(catalog, size.width, Math.min(size.depth, 900), size.height);
@@ -104,7 +104,7 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
         )}
         {mode === 'row' && (
           <>
-            <p className="text-xs text-stone-500">Cabinets side by side along one wall, like a kitchen run: BICs, wardrobes, TV walls, displays. Add, remove, resize and reorder them afterwards.</p>
+            <p className="text-xs text-stone-500">Cabinets side by side along one wall, like a kitchen run: BICs, wardrobes, TV walls, displays — or BICs and wardrobes round two or three walls (L- and U-shape) meeting in blind corners. Add, remove, resize and reorder them afterwards.</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {ROW_PRESETS.map((p) => (
                 <button key={p.id} className={`card p-2 text-left ${row === p.id ? 'border-brand-500 ring-2 ring-brand-200' : ''}`} onClick={() => setRow(p.id)}>
@@ -115,9 +115,14 @@ export default function AddGroupModal({ open, onClose, onAdd, initial = 'island'
             </div>
             {row !== 'empty' && (
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Wall length to fill">
-                  <NumInput value={rowSize.width} min={300} suffix="mm" onChange={(v) => setRowSize({ ...rowSize, width: v })} />
+                <Field label={isShapedRow(row) ? 'Back wall length' : 'Wall length to fill'}>
+                  <NumInput value={rowSize.width} min={isShapedRow(row) ? 1500 : 300} suffix="mm" onChange={(v) => setRowSize({ ...rowSize, width: v })} />
                 </Field>
+                {isShapedRow(row) && (
+                  <Field label={row.endsWith('_u') ? 'Side walls length (each)' : 'Side wall length'}>
+                    <NumInput value={rowSize.side} min={1000} suffix="mm" onChange={(v) => setRowSize({ ...rowSize, side: v })} />
+                  </Field>
+                )}
                 <Field label="Height">
                   <NumInput value={rowSize.height} min={300} suffix="mm" onChange={(v) => setRowSize({ ...rowSize, height: v })} />
                 </Field>

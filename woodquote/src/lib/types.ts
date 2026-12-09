@@ -161,6 +161,7 @@ export interface Accessory {
   style?: HandleStyle; // handles: drives the 3D render
   lightKind?: LightKind; // lighting
   minWidth?: number; // inserts: smallest compartment width they fit
+  maxLoadKg?: number; // inserts: weight limit (pull-down shelves on gas struts)
   unit: AccessoryUnit;
   packQty: number; // e.g. screws sold per box of 200 (1 = sold individually)
   price: number; // price per pack (or per metre when unit = m)

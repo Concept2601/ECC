@@ -1,4 +1,4 @@
-import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Shirt, Sparkles, SunMedium } from 'lucide-react';
+import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Refrigerator, Shirt, Sparkles, SunMedium } from 'lucide-react';
 import { addRender, blobFromCanvas } from '../app/media';
 import { useSaves } from '../app/savepoints';
 import { currentQuoteId, useStudio } from '../render/studioState';
@@ -118,6 +118,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
   const [view, setView] = useState<ViewName>('3d');
   const [fronts, setFronts] = useState(true);
   const [open, setOpen] = useState(false);
+  const [openAppl, setOpenAppl] = useState(false);
   const [lights, setLights] = useState(false);
   const decor = usePrefs((s) => s.viewDecor) ?? false;
 
@@ -267,7 +268,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
     const timer = window.setTimeout(() => {
       const c = ctx.current;
       if (!c) return;
-      const opt = { showFronts: fronts, openDoors: open, lightsOn: lights, highlight: highlight ?? null, decor };
+      const opt = { showFronts: fronts, openDoors: open, openAppliances: openAppl, lightsOn: lights, highlight: highlight ?? null, decor };
       // clean = for the render studio: no selection outlines or highlights
       let make: (clean: boolean, lit?: boolean) => THREE.Object3D;
       let bounds;
@@ -314,7 +315,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
       c.invalidate();
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [unit, build, run, runBuild, assembly, assemblyBuild, catalog, fronts, open, lights, decor, highlight, selectedUnitId, view, extraBoxes, room, roomItems, selectedItemId, texVersion]);
+  }, [unit, build, run, runBuild, assembly, assemblyBuild, catalog, fronts, open, openAppl, lights, decor, highlight, selectedUnitId, view, extraBoxes, room, roomItems, selectedItemId, texVersion]);
 
   /** The camera as it is now, so the capture can be re-rendered from the same angle. */
   const cameraNow = () => {
@@ -394,8 +395,11 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
           <button className={chip(!fronts)} onClick={() => setFronts(!fronts)} title={fronts ? 'Hide doors' : 'Show doors'} aria-label="Toggle doors">
             {fronts ? <EyeOff size={14} /> : <Eye size={14} />}
           </button>
-          <button className={chip(open)} onClick={() => setOpen(!open)} title="Open doors & drawers" aria-label="Open doors">
+          <button className={chip(open)} onClick={() => setOpen(!open)} title={open ? 'Close cabinet doors & drawers' : 'Open cabinet doors & drawers (pull-outs come out too)'} aria-label="Open cabinet doors">
             {open ? <DoorOpen size={14} /> : <DoorClosed size={14} />}
+          </button>
+          <button className={chip(openAppl)} onClick={() => setOpenAppl(!openAppl)} title={openAppl ? 'Close appliances' : 'Open appliances: oven, fridge, dishwasher, microwave, washer doors and drawers'} aria-label="Open appliances">
+            <Refrigerator size={14} />
           </button>
           <button className={chip(lights)} onClick={() => setLights(!lights)} title="Lights on (night view)" aria-label="Toggle lights">
             {lights ? <Lightbulb size={14} /> : <LightbulbOff size={14} />}

@@ -331,7 +331,10 @@ export interface SceneOptions {
   showFronts: boolean;
   /** draw the room ceiling (renders) */
   ceiling?: boolean;
+  /** cabinet doors and drawers open (pull-outs come out with them) */
   openDoors?: boolean;
+  /** appliance doors, lids and drawers open, inside showing */
+  openAppliances?: boolean;
   lightsOn?: boolean;
   highlight?: SectionRef | null;
   room?: boolean;
@@ -503,7 +506,7 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
   for (const ap of build.appliances) {
     const a = cat.appliances.find((x) => x.id === ap.applianceId);
     if (!a) continue;
-    const o = applianceObject(a, ap.box, ap.color || opt.applianceColor, !!opt.openDoors);
+    const o = applianceObject(a, ap.box, ap.color || opt.applianceColor, !!opt.openAppliances);
     if (ap.ref) o.traverse((c) => (c.userData.ref = ap.ref));
     root.add(o);
     const dec = opt.decor ? applianceDecor(a, ap.box) : null;
@@ -648,7 +651,7 @@ export function buildRunObject(run: Run, rb: RunBuild, cat: Catalog, opt: SceneO
       } else g.add(boxMesh(ep.box, panelMaterial(cat, b)));
     } else {
       const a = cat.appliances.find((x) => x.id === ep.applianceId);
-      if (a) g.add(applianceObject(a, ep.box, ep.color, !!opt.openDoors));
+      if (a) g.add(applianceObject(a, ep.box, ep.color, !!opt.openAppliances));
       const dec = a && opt.decor ? applianceDecor(a, ep.box) : null;
       if (dec) g.add(dec);
     }
@@ -693,7 +696,7 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
       const ap = pieceAppliance(piece, cat);
       if (ap) {
         const bx = { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth };
-        o = applianceObject(ap, bx, piece.color, !!opt.openDoors);
+        o = applianceObject(ap, bx, piece.color, !!opt.openAppliances);
         const dec = opt.decor ? applianceDecor(ap, bx) : null;
         if (dec) o.add(dec);
       }

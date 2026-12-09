@@ -7,8 +7,8 @@ _En-Quote was called WoodQuote by 2601 up to version 2.3._
 ### Added
 - BIC – L-shape and BIC – U-shape (BICs / dressers) and Wardrobe – L-shape and Wardrobe – U-shape: cabinets along two or three walls, in Add group › Cabinet row and the room palette, with the back wall and side wall lengths
 - In L- and U-shapes there is no corner cupboard between the rows: the back row runs into the corner and the side row stands in front of it. The cabinet behind is a blind corner — a blind panel behind the side row and a reach-in door beside it on 165° wide-angle hinges
-- Open doors in 3D now opens the appliances too: oven and dishwasher doors drop down (racks, baking tray, plates and cups inside), fridge doors swing open with shelves, food and door bins, the French-door freezer drawer pulls out, microwave and washer doors swing open, the chest freezer and top-loader lids lift, the cooker's storage drawer slides out and the warming drawer slides out with a glass dish in it
-- Pull-outs come out with the doors: bin, bottle, pantry, vegetable and other pull-outs slide forward when doors are opened
+- New Open appliances switch in the 3D view, separate from Open doors: oven and dishwasher doors drop down (racks, baking tray, plates and cups inside), fridge doors swing open with shelves, food and door bins, the French-door freezer drawer pulls out, microwave and washer doors swing open, the chest freezer and top-loader lids lift, the cooker's storage drawer slides out and the warming drawer slides out with a glass dish in it
+- Pull-outs come out with the doors: bin, bottle, pantry, vegetable and other pull-outs slide forward when doors are opened (Open doors switch); appliances only open with their own switch, so you can show open cabinets with closed appliances or the other way round
 
 ### Updated
 - Weight-spring pull-out is now what it really is: a pull-down shelf for wall cabinets — a two-tier frame on parallel swing arms with a gas strut on each side. Pulled down, it comes out and down in front of the cabinet; let go, the struts spring it back up into the cabinet — faster when light, slower when fully laden

@@ -11,6 +11,19 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '3.2.5',
+    date: '2026-12-09',
+    title: "Android tablet layout, one-tap cabinet delete, lighter L and U kitchens",
+    added: [
+      "Delete button on every cabinet in Walls & cabinets: one tap removes it (Undo at the top brings it back)",
+    ],
+    updated: [
+      "Android tablets: the menu slides out instead of taking a third of a portrait screen, so the designers use the full width",
+      "Landscape tablets and short laptop screens: the 3D view sits on the left and the settings on the right in the kitchen and cabinet designers, so you edit and see the result at the same time",
+      "New L-shaped and U-shaped kitchens start with just one 1 m cabinet on each wall plus the corner cupboards, instead of a full run of cabinets and appliances; add the rest as you measure",
+    ],
+  },
+  {
     version: '3.2.4',
     date: '2026-12-04',
     title: "Counters without cabinets, floating corner cupboards, bar fridges, appliance colours and realistic 3D appliances",

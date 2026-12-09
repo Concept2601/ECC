@@ -251,12 +251,11 @@ export function createRun(shape: RunShape): Run {
   };
   run.legs[0] = [tallModule('fridge', run), baseModule('drawers', run), baseModule('hob', run, 'hood'), baseModule('doors', run), baseModule('sink', run, 'glass'), baseModule('dishwasher', run)];
   if (shape !== 'straight') {
-    run.legs[0][run.legs[0].length - 1] = baseModule('cornerL', run, 'doors');
-    run.legs[1] = [baseModule('dishwasher', run, 'doors'), baseModule('bin', run, 'door'), baseModule('drawers', run, 'doors'), tallModule('pantry', run)];
-  }
-  if (shape === 'U') {
-    run.legs[0][0] = baseModule('cornerL', run, 'doors');
-    run.legs[2] = [baseModule('doors', run, 'doors'), baseModule('spice', run, 'door'), baseModule('drawers', run, 'open'), gapModule('fridge', run)];
+    // L / U: start light — one 1 m cabinet on each wall plus the corner cupboard(s); add more as you measure
+    const one = () => baseModule('doors', run, 'doors', 1000);
+    run.legs[0] = shape === 'U' ? [baseModule('cornerL', run, 'doors'), one(), baseModule('cornerL', run, 'doors')] : [one(), baseModule('cornerL', run, 'doors')];
+    run.legs[1] = [one()];
+    if (shape === 'U') run.legs[2] = [one()];
   }
   syncRun(run);
   return run;
@@ -310,11 +309,11 @@ export function ensureLegs(run: Run) {
   const isCorner = (m?: RunModule) => !!modCorner(m);
   if (run.shape !== 'straight' && !run.legs[1].length) {
     if (!isCorner(run.legs[0][run.legs[0].length - 1])) run.legs[0].push(baseModule('cornerL', run, 'doors'));
-    run.legs[1] = [baseModule('drawers', run, 'doors'), tallModule('pantry', run)];
+    run.legs[1] = [baseModule('doors', run, 'doors', 1000)];
   }
   if (run.shape === 'U' && !run.legs[2].length) {
     if (!isCorner(run.legs[0][0])) run.legs[0].unshift(baseModule('cornerL', run, 'doors'));
-    run.legs[2] = [baseModule('doors', run, 'doors'), baseModule('drawers', run, 'open'), gapModule('fridge', run)];
+    run.legs[2] = [baseModule('doors', run, 'doors', 1000)];
   }
 }
 

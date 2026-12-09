@@ -92,7 +92,7 @@ function Workspace() {
     <>
       <AppShell />
       <Sidebar />
-      <main className="min-h-full md:pl-64">
+      <main className="min-h-full lg:pl-64">
         <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<Home />} />

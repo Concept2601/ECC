@@ -51,12 +51,12 @@ export default function Sidebar() {
       : [{ to: '/plan', icon: MapIcon, label: 'Plan reader' }];
   return (
     <>
-      {open && <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] md:hidden" onClick={() => useDrawer.setState({ open: false })} />}
-      <aside className={`theme-fixed safe-top fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#12171C] text-stone-200 transition-transform duration-200 md:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+      {open && <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] lg:hidden" onClick={() => useDrawer.setState({ open: false })} />}
+      <aside className={`theme-fixed safe-top fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[#12171C] text-stone-200 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
         <div className="flex items-center gap-2.5 px-4 pb-4 pt-5">
           <Mark size={34} />
           <Wordmark dark className="text-[22px]" />
-          <button className="ml-auto rounded-lg p-1.5 text-stone-400 hover:bg-white/10 md:hidden" aria-label="Close menu" onClick={() => useDrawer.setState({ open: false })}>
+          <button className="ml-auto rounded-lg p-1.5 text-stone-400 hover:bg-white/10 lg:hidden" aria-label="Close menu" onClick={() => useDrawer.setState({ open: false })}>
             <X size={18} />
           </button>
         </div>

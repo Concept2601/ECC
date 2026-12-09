@@ -90,7 +90,7 @@ export default function Home() {
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: meta.accent }} />
         <div className="relative mx-auto max-w-5xl">
           <div className="flex items-center gap-3">
-            <button className="-ml-1 rounded-xl p-2 text-stone-300 hover:bg-white/10 md:hidden" aria-label="Menu" onClick={() => useDrawer.setState({ open: true })}>
+            <button className="-ml-1 rounded-xl p-2 text-stone-300 hover:bg-white/10 lg:hidden" aria-label="Menu" onClick={() => useDrawer.setState({ open: true })}>
               <Menu size={22} />
             </button>
             {settings.company.logo ? <img src={settings.company.logo} className="h-11 w-11 rounded-xl bg-white object-contain p-1" /> : null}

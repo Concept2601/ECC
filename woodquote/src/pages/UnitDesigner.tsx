@@ -335,9 +335,11 @@ export default function UnitDesigner() {
         }
       />
 
-      {/* fixed render area – settings scroll underneath without hiding it */}
-      <div className="relative shrink-0 overflow-hidden border-b border-stone-200 bg-stone-200">
-        <div className={`grid h-[38vh] min-h-[240px] grid-rows-[100%] md:h-[46vh] ${mode === 'both' ? 'md:grid-cols-2' : ''}`}>
+      {/* fixed render area – settings scroll underneath without hiding it (beside it on landscape tablets) */}
+      <div className="flex min-h-0 flex-1 flex-col split:flex-row">
+      <div className="flex shrink-0 flex-col split:w-1/2 split:border-r split:border-stone-200">
+      <div className="relative shrink-0 overflow-hidden border-b border-stone-200 bg-stone-200 split:min-h-0 split:flex-1">
+        <div className={`grid h-[38vh] min-h-[240px] grid-rows-[100%] md:h-[46vh] split:h-full ${mode === 'both' ? 'md:grid-cols-2 split:grid-cols-1 split:grid-rows-2' : ''}`}>
           {(mode === '3d' || mode === 'both') && <div className={`${mode === 'both' ? 'hidden md:block' : ''} h-full min-h-0 min-w-0 overflow-hidden`}>{viewer}</div>}
           {(mode === '2d' || mode === 'both') && <div className="h-full min-h-0 min-w-0 overflow-hidden">{editor}</div>}
         </div>
@@ -370,6 +372,7 @@ export default function UnitDesigner() {
           </label>
         )}
         <span className="ml-auto hidden truncate text-[11px] text-stone-500 sm:inline">{mode === '3d' ? 'Tap a part to edit · drag to rotate' : 'Tap to select · drag handles to resize'}</span>
+      </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {build.warnings.length > 0 && <div className="bg-amber-50 px-4 py-2 text-xs text-amber-900">{build.warnings.join(' ')}</div>}
@@ -1225,6 +1228,7 @@ export default function UnitDesigner() {
           )}
           <div className="h-6" />
         </div>
+      </div>
       </div>
     </div>
   );

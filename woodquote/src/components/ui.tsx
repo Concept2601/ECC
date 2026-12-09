@@ -10,7 +10,7 @@ export function PageHeader({ title, subtitle, back, actions }: { title: string; 
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-stone-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-3 py-3">
-        <button className="btn-ghost -ml-1 px-2 md:hidden" aria-label="Menu" onClick={() => useDrawer.setState({ open: true })}>
+        <button className="btn-ghost -ml-1 px-2 lg:hidden" aria-label="Menu" onClick={() => useDrawer.setState({ open: true })}>
           <Menu size={20} />
         </button>
         {back && (

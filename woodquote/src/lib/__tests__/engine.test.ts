@@ -219,7 +219,7 @@ describe('kitchen runs', () => {
       expect(c.items[0].kind).toBe('run');
       expect(c.items[0].sell).toBeGreaterThan(500);
       expect(c.costLines.some((l) => l.group === 'Countertops')).toBe(true);
-      expect(c.costLines.some((l) => l.group === 'Appliances')).toBe(true);
+      if (shape === 'straight') expect(c.costLines.some((l) => l.group === 'Appliances')).toBe(true);
       expect(sum(c.items.map((i) => i.sell))).toBeCloseTo(c.unitsSell, 4);
     });
   }

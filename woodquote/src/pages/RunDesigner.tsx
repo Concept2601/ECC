@@ -263,8 +263,9 @@ export default function RunDesigner() {
           </div>
         }
       />
-      <div className="shrink-0 border-b border-stone-200 bg-stone-200">
-        <Viewer3D catalog={catalog} run={run} runBuild={item.runBuild} selectedUnitId={sel?.m.base?.id ?? null} onPick={(p) => (selectUnit(p.unitId), setTab('module'))} className="h-[38vh] min-h-[240px] w-full md:h-[46vh]" />
+      <div className="flex min-h-0 flex-1 flex-col split:flex-row">
+      <div className="shrink-0 border-b border-stone-200 bg-stone-200 split:w-1/2 split:border-b-0 split:border-r">
+        <Viewer3D catalog={catalog} run={run} runBuild={item.runBuild} selectedUnitId={sel?.m.base?.id ?? null} onPick={(p) => (selectUnit(p.unitId), setTab('module'))} className="h-[38vh] min-h-[240px] w-full md:h-[46vh] split:h-full" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {[...item.runBuild.extra.warnings, ...item.runBuild.pieces.flatMap((p) => p.build.warnings.map((w) => `${p.unit.name}: ${w}`))].slice(0, 4).map((w) => (
@@ -369,6 +370,20 @@ export default function RunDesigner() {
                           {m.wall ? ' + wall' : ''}
                           {m.hoodId ? ' + hood' : ''}
                         </div>
+                      </button>
+                      <button
+                        className="flex w-9 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 active:bg-red-200"
+                        title={`Delete ${modName(m)} (Undo brings it back)`}
+                        aria-label={`Delete ${i + 1}. ${modName(m)}`}
+                        onClick={() => {
+                          up((r) => {
+                            const k = r.legs[leg].findIndex((x) => x.id === m.id);
+                            if (k >= 0) r.legs[leg].splice(k, 1);
+                          });
+                          if (selected === m.id) setSelected(null);
+                        }}
+                      >
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   ))}
@@ -745,6 +760,7 @@ export default function RunDesigner() {
         </div>
       </div>
       {inserting && <InsertDialog run={run} leg={inserting.leg} at={inserting.at} onClose={() => setInserting(null)} onInsert={insertCustom} />}
+      </div>
     </div>
   );
 }

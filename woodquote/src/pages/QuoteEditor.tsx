@@ -571,7 +571,7 @@ export default function QuoteEditor() {
         )}
       </div>
 
-      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 md:left-64 border-t border-stone-200 bg-white/95 backdrop-blur">
+      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 lg:left-64 border-t border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
           <div>
             <div className="text-[11px] font-semibold uppercase text-stone-500">Quotation total</div>

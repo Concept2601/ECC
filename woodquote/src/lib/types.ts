@@ -846,6 +846,8 @@ export interface CounterOnly {
   front?: boolean;
   left?: boolean;
   right?: boolean;
+  /** slats fixed over the stone cladding / stone ends (null = plain stone) */
+  slatsOver?: { boardId: ID | null; width: number; gap: number } | null;
 }
 
 /** Slatted wall panelling glued (silicone) and anchored straight onto the wall. */
@@ -894,6 +896,8 @@ export interface Assembly {
   layout?: 'free' | 'row';
   /** exposed finish boards, each one piece across the whole group (e.g. island ends and backs) */
   panels?: Sides<boolean> & { materialId: ID | null };
+  /** stools: which edge of the worktop / counter they line up along (spaced evenly) */
+  seating?: { side: 'front' | 'back' | 'left' | 'right' } | null;
   notes: string;
 }
 

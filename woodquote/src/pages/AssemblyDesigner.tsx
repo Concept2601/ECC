@@ -1,4 +1,5 @@
 // Cabinet groups: islands with cupboards on any side, peninsulas, back-to-back
+import { StoneOptions, STONE_TYPES } from '../components/StoneOptions';
 import ApplianceLookPicker from '../components/ApplianceLookPicker';
 // displays and any custom unit made of several cabinets. Every piece can sit
 // anywhere and face any way; the group is quoted as one item.
@@ -12,7 +13,7 @@ import { Calculating, Card, confirmAction, Field, NumInput, PageHeader, Select, 
 import Viewer3D from '../components/Viewer3D';
 import { usePageShortcuts } from '../app/shortcuts';
 import { useMoney, useQuoteCalc } from '../hooks';
-import { appliancePiece, assemblyBounds, FACINGS, slatCount, slatPiece, ISLAND_SIDES, islandGroup, nextSpot, pieceCentre, pieceFootprint, pieceName, pieceRect, setFacing, snapPiece, syncAssembly, turn, unitPiece, isStandardAppliance, pieceAppliance, wallPanelPiece, counterPiece } from '../lib/assembly';
+import { appliancePiece, assemblyBounds, FACINGS, slatCount, slatPiece, ISLAND_SIDES, islandGroup, nextSpot, pieceCentre, pieceFootprint, pieceName, pieceRect, setFacing, snapPiece, syncAssembly, turn, unitPiece, isStandardAppliance, pieceAppliance, wallPanelPiece, counterPiece, addStool, removeStool, stoolPieces, seatingSide } from '../lib/assembly';
 import { createUnit, PRODUCT_LABELS, QUICK_TYPES, retypeUnit } from '../lib/presets';
 import type { Assembly, AssemblyPiece, Catalog, ProductType, SlatWall, CounterOnly } from '../lib/types';
 import { deepClone, uid } from '../lib/util';
@@ -23,6 +24,21 @@ type P = [number, number];
 /** Settings for wall slats: size, slat width and gap, board and an optional backing board. */
 /** Counter with no cabinets: size, top, and what holds it up. */
 function CounterFields({ c, catalog, up }: { c: CounterOnly; catalog: Catalog; up: (fn: (c: CounterOnly) => void) => void }) {
+  // older counters stored "slats" as the cladding: show them as stone with slats over it
+  const legacy = c.cladSource === 'slats';
+  const slats = c.slatsOver ?? (legacy ? { boardId: c.cladId ?? null, width: 40, gap: 15 } : null);
+  const cladValue = legacy ? 'counter:' : `${c.cladSource ?? 'counter'}:${c.cladId ?? ''}`;
+  const fixLegacy = (x: CounterOnly) => {
+    if (x.cladSource !== 'slats') return;
+    x.slatsOver = x.slatsOver ?? { boardId: x.cladId ?? null, width: 40, gap: 15 };
+    x.cladSource = 'counter';
+    x.cladId = null;
+  };
+  const setSlats = (patch: Partial<NonNullable<CounterOnly['slatsOver']>> | null) =>
+    up((x) => {
+      fixLegacy(x);
+      x.slatsOver = patch === null ? null : { ...(x.slatsOver ?? { boardId: catalog.boards.find((b) => /walnut|oak/i.test(b.name))?.id ?? catalog.boards[0]?.id ?? null, width: 40, gap: 15 }), ...patch };
+    });
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-3 gap-2">
@@ -36,41 +52,50 @@ function CounterFields({ c, catalog, up }: { c: CounterOnly; catalog: Catalog; u
           <NumInput value={c.height} min={100} suffix="mm" onChange={(v) => up((x) => (x.height = v))} />
         </Field>
       </div>
-      <Field label="Counter top">
-        <Select value={c.countertopId} onChange={(v) => up((x) => (x.countertopId = v))} options={catalog.countertops.map((t) => ({ value: t.id, label: t.name }))} />
+      <Field label="Stone slab for the top">
+        <select className="input" value={c.countertopId ?? ''} onChange={(e) => up((x) => (x.countertopId = e.target.value || null))}>
+          <StoneOptions catalog={catalog} />
+        </select>
       </Field>
       <Field label="Held up by">
         <select className="input" value={c.support} onChange={(e) => up((x) => (x.support = e.target.value as CounterOnly['support']))}>
-          <option value="waterfall">Stone ends to the floor (granite / marble left as it is)</option>
-          <option value="clad">Cladded below – slats, marble, granite or board</option>
+          <option value="waterfall">Stone ends to the floor (the slab left as it is)</option>
+          <option value="clad">Cladded below in stone (or board)</option>
           <option value="wall">Fixed to the wall on concealed brackets (nothing below)</option>
         </select>
       </Field>
       {c.support === 'clad' && (
-        <Field label="Cladding">
+        <Field label="Cladding below the top">
           <select
             className="input"
-            value={`${c.cladSource ?? 'counter'}:${c.cladId ?? ''}`}
-            onChange={(e) => up((x) => {
-              const [src, id] = e.target.value.split(':');
-              x.cladSource = src as CounterOnly['cladSource'];
-              x.cladId = id || null;
-            })}
+            value={cladValue}
+            onChange={(e) =>
+              up((x) => {
+                fixLegacy(x);
+                const [src, id] = e.target.value.split(':');
+                x.cladSource = src as CounterOnly['cladSource'];
+                x.cladId = id || null;
+              })
+            }
           >
-            <optgroup label="Stone (priced per m²)">
-              <option value="counter:">Same as the top</option>
-              {catalog.countertops.map((t) => (
-                <option key={t.id} value={`counter:${t.id}`}>{t.name}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Slats on a backing board">
-              {catalog.boards.map((b) => (
-                <option key={b.id} value={`slats:${b.id}`}>Slats – {b.name}</option>
-              ))}
-            </optgroup>
+            <option value="counter:">Same stone as the top</option>
+            {STONE_TYPES.map(([label, re]) => {
+              const list = catalog.countertops.filter((t) => re.test(t.name));
+              return list.length ? (
+                <optgroup key={label} label={label}>
+                  {list.map((t) => (
+                    <option key={t.id} value={`counter:${t.id}`}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null;
+            })}
             <optgroup label="Board panel">
               {catalog.boards.map((b) => (
-                <option key={b.id} value={`board:${b.id}`}>{b.name}</option>
+                <option key={b.id} value={`board:${b.id}`}>
+                  {b.name}
+                </option>
               ))}
             </optgroup>
           </select>
@@ -83,8 +108,31 @@ function CounterFields({ c, catalog, up }: { c: CounterOnly; catalog: Catalog; u
           <Toggle label="Right end" checked={c.right !== false} onChange={(v) => up((x) => (x.right = v))} />
         </div>
       )}
+      {c.support !== 'wall' && (
+        <div className="space-y-2 rounded-xl border border-stone-200 p-2">
+          <Toggle label={c.support === 'waterfall' ? 'Slats fixed over the stone ends' : 'Slats fixed over the stone cladding'} checked={!!slats} onChange={(v) => setSlats(v ? {} : null)} />
+          {slats && (
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="Slat board" className="col-span-3">
+                <Select value={slats.boardId} onChange={(v) => setSlats({ boardId: v })} options={catalog.boards.map((b) => ({ value: b.id, label: b.name }))} />
+              </Field>
+              <Field label="Slat width">
+                <NumInput value={slats.width} min={10} suffix="mm" onChange={(v) => setSlats({ width: v })} />
+              </Field>
+              <Field label="Gap">
+                <NumInput value={slats.gap} min={0} suffix="mm" onChange={(v) => setSlats({ gap: v })} />
+              </Field>
+            </div>
+          )}
+        </div>
+      )}
       <p className="text-xs text-stone-500">
-        {c.support === 'wall' ? 'Steel brackets every ~600mm and heavy wall anchors are added to the costs.' : c.support === 'waterfall' ? 'The worktop stone turns down to the floor at the ends — priced per m² like the top.' : 'The cladding runs from the floor to the underside of the top.'}
+        {c.support === 'wall'
+          ? 'Steel brackets every ~600mm and heavy wall anchors are added to the costs.'
+          : c.support === 'waterfall'
+            ? 'The top slab turns down to the floor at the ends — priced per m² like the top.'
+            : 'The stone runs from the floor to the underside of the top.'}
+        {slats ? ' The slats are fixed over the stone, so the stone shows between them.' : ''}
       </p>
     </div>
   );
@@ -125,7 +173,7 @@ function SlatFields({ s, catalog, up }: { s: SlatWall; catalog: Catalog; up: (fn
           }
         })}>
           <option value="slats">Slats</option>
-          <option value="panel">One solid panel / backsplash (stone, tiles, board)</option>
+          <option value="panel">One solid panel / backsplash (marble, stone, tiles, board)</option>
         </select>
       </Field>
       {s.style === 'panel' && (
@@ -139,11 +187,7 @@ function SlatFields({ s, catalog, up }: { s: SlatWall; catalog: Catalog; up: (fn
               x.panelId = id;
             })}
           >
-            <optgroup label="Stone, quartz & tiles (priced per m²)">
-              {catalog.countertops.map((c) => (
-                <option key={c.id} value={`counter:${c.id}`}>{c.name}</option>
-              ))}
-            </optgroup>
+            <StoneOptions catalog={catalog} prefix="counter:" />
             <optgroup label="Boards">
               {catalog.boards.map((b) => (
                 <option key={b.id} value={`board:${b.id}`}>{b.name}</option>
@@ -757,6 +801,39 @@ export default function AssemblyDesigner() {
                   ))}
                 </div>
               </div>
+            </div>
+          </Card>
+
+          <Card title={`Stools (${stoolPieces(group, catalog).length})`}>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <button type="button" className="btn-secondary" disabled={!stoolPieces(group, catalog).length} onClick={() => up((g) => removeStool(g, catalog))} aria-label="Remove a stool">
+                  −
+                </button>
+                <button type="button" className="btn-primary flex-1" onClick={() => up((g) => addStool(g, catalog))}>
+                  <Plus className="h-4 w-4" /> Add stool
+                </button>
+              </div>
+              <p className="text-xs text-stone-500">Each tap adds one stool. All stools are spaced evenly along the worktop edge: equal spaces between them and at both ends.</p>
+              {stoolPieces(group, catalog).length > 0 && (
+                <>
+                  <Field label="Along which edge">
+                    <select className="input" value={seatingSide(group, catalog)} onChange={(e) => up((g) => (g.seating = { side: e.target.value as 'front' | 'back' | 'left' | 'right' }))}>
+                      <option value="front">Front</option>
+                      <option value="back">Back</option>
+                      <option value="left">Left end</option>
+                      <option value="right">Right end</option>
+                    </select>
+                  </Field>
+                  <Field label="Stool">
+                    <Select
+                      value={stoolPieces(group, catalog)[0]?.applianceId ?? null}
+                      onChange={(v) => v && up((g) => stoolPieces(g, catalog).forEach((p) => (p.applianceId = v)))}
+                      options={catalog.appliances.filter((x) => /stool/i.test(x.variant)).map((x) => ({ value: x.id, label: x.name }))}
+                    />
+                  </Field>
+                </>
+              )}
             </div>
           </Card>
 

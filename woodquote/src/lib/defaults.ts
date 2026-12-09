@@ -71,11 +71,14 @@ export const defaultAppliances = (): Appliance[] => [
   { id: 'ap-tv-65', category: 'other', name: 'TV 65"', variant: 'TV', width: 1459, height: 829, depth: 70, price: 850, color: '#0b0b0d', placement: 'freestanding' },
   { id: 'ap-tv-75', category: 'other', name: 'TV 75"', variant: 'TV', width: 1680, height: 954, depth: 70, price: 1200, color: '#0b0b0d', placement: 'freestanding' },
   { id: 'ap-tv-85', category: 'other', name: 'TV 85"', variant: 'TV', width: 1902, height: 1079, depth: 70, price: 1900, color: '#0b0b0d', placement: 'freestanding' },
+  { id: 'ap-stool-counter', category: 'other', name: 'Counter stool (650 mm seat)', variant: 'Stool', width: 420, height: 650, depth: 420, price: 85, color: '#3f3f46', placement: 'freestanding' },
+  { id: 'ap-stool-bar', category: 'other', name: 'Bar stool (750 mm seat)', variant: 'Stool', width: 420, height: 750, depth: 420, price: 95, color: '#3f3f46', placement: 'freestanding' },
+  { id: 'ap-stool-back', category: 'other', name: 'Counter stool with backrest', variant: 'Stool back', width: 450, height: 950, depth: 450, price: 120, color: '#7c5a3c', placement: 'freestanding' },
   { id: 'ap-tv-100', category: 'other', name: 'TV 100"', variant: 'TV', width: 2234, height: 1265, depth: 70, price: 3500, color: '#0b0b0d', placement: 'freestanding' },
 ];
 
 /** Built-in library items added after 2.1, offered once to libraries saved by older versions. */
-export const DEFAULTS_ADDED_LATER = ['ap-bar-46', 'ap-bar-90g', 'ap-bar-120g', 'ap-bar-120s', 'ap-bar-dual', 'fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
+export const DEFAULTS_ADDED_LATER = ['ap-stool-counter', 'ap-stool-bar', 'ap-stool-back', 'c-granite-white', 'c-granite-grey', 'c-granite-honed', 'c-marble-carrara', 'c-marble-nero', 'c-marble-emperador', 'c-quartz-calacatta', 'c-quartz-concrete', 'c-quartzite', 'c-sintered', 'c-terrazzo', 'ap-bar-46', 'ap-bar-90g', 'ap-bar-120g', 'ap-bar-120s', 'ap-bar-dual', 'fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
 
 
 export const defaultCatalog = (): Catalog => ({
@@ -123,6 +126,18 @@ export const defaultCatalog = (): Catalog => ({
     { id: 'c-wood', name: 'Solid hardwood top 40mm', thickness: 40, pricePerSqm: 140, color: '#a8743f', finish: 'satin' },
     { id: 'c-caesarstone', name: 'Caesarstone quartz 20mm', thickness: 20, pricePerSqm: 220, color: '#e9e6e0', finish: 'gloss' },
     { id: 'c-slate', name: 'Natural slate 15mm', thickness: 15, pricePerSqm: 95, color: '#3b3e42', finish: 'textured' },
+    // stone slabs added in 3.2.6
+    { id: 'c-granite-white', name: 'Granite (Kashmir white) 30mm', thickness: 30, pricePerSqm: 130, color: '#d8d3cb', finish: 'gloss' },
+    { id: 'c-granite-grey', name: 'Granite (Rustenburg grey) 30mm', thickness: 30, pricePerSqm: 110, color: '#5b5d61', finish: 'gloss' },
+    { id: 'c-granite-honed', name: 'Granite (absolute black, honed) 30mm', thickness: 30, pricePerSqm: 140, color: '#1b1b1d', finish: 'satin' },
+    { id: 'c-marble-carrara', name: 'Marble (Carrara white) 20mm', thickness: 20, pricePerSqm: 260, color: '#ecebe7', finish: 'gloss' },
+    { id: 'c-marble-nero', name: 'Marble (Nero Marquina black) 20mm', thickness: 20, pricePerSqm: 280, color: '#1f1f22', finish: 'gloss' },
+    { id: 'c-marble-emperador', name: 'Marble (Emperador brown) 20mm', thickness: 20, pricePerSqm: 250, color: '#6b4a36', finish: 'gloss' },
+    { id: 'c-quartz-calacatta', name: 'Quartz (Calacatta look) 20mm', thickness: 20, pricePerSqm: 210, color: '#f1efea', finish: 'gloss' },
+    { id: 'c-quartz-concrete', name: 'Quartz (grey concrete look) 20mm', thickness: 20, pricePerSqm: 190, color: '#a7a6a2', finish: 'matte' },
+    { id: 'c-quartzite', name: 'Quartzite (natural) 20mm', thickness: 20, pricePerSqm: 300, color: '#cfc8bc', finish: 'satin' },
+    { id: 'c-sintered', name: 'Sintered stone / porcelain slab 12mm', thickness: 12, pricePerSqm: 230, color: '#e2ded6', finish: 'satin' },
+    { id: 'c-terrazzo', name: 'Terrazzo 20mm', thickness: 20, pricePerSqm: 170, color: '#d9d3c8', finish: 'satin' },
     { id: 'c-tile-subway', name: 'Ceramic tiles – white subway (splash)', thickness: 10, pricePerSqm: 35, color: '#f2f1ec', finish: 'gloss' },
     { id: 'c-tile-mosaic', name: 'Mosaic tiles (splash)', thickness: 8, pricePerSqm: 60, color: '#9aa7a5', finish: 'gloss' },
     { id: 'c-tile-porcelain', name: 'Porcelain slab tiles 1200×600 (splash / wall)', thickness: 10, pricePerSqm: 48, color: '#d8d4cc', finish: 'satin' },

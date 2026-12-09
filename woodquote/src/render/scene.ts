@@ -7,8 +7,10 @@ import { finishTexture } from './finishTextures';
 import type { ItemPrice } from '../lib/pricing';
 import { itemBounds, orientation, partitionPoint, roomExtents, slidingPanels, vertices, wallMitres, wallPieces, windowPanes } from '../lib/room';
 import { activeLegs, legLength, legStart, legTransform, runLayout, type RunBuild } from '../lib/runs';
-import { pieceAppliance, type AssemblyBuild } from '../lib/assembly';
+import { pieceAppliance, seatingSide, stoolPieces, type AssemblyBuild } from '../lib/assembly';
 import { insertObject, railObject, sinkHoles, slabWithHoles } from './fixtures3d';
+import { liteGraphics } from './device';
+import { clothesOnRail, dishesInSink, foldedOnShelf, platesOnTop, potsOnHob } from './decor3d';
 import { applianceObject } from './appliance3d';
 export { applianceObject };
 import type { Assembly, Box3 as PartBox, Finish, BoardMaterial, Catalog, HandleStyle, Room, Run, SectionRef, SurfaceFinish, Unit, UnitBuild } from '../lib/types';
@@ -24,12 +26,15 @@ function shade(hex: string, amt: number): string {
 }
 
 function woodTexture(color: string, vertical: boolean): THREE.CanvasTexture {
-  const key = `${color}|${vertical}`;
+  const lite = liteGraphics();
+  const key = `${color}|${vertical}|${lite}`;
   const hit = texCache.get(key);
   if (hit) return hit;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
+  // lite 3D: a quarter of the memory per wood texture
+  c.width = lite ? 128 : 256;
+  c.height = lite ? 256 : 512;
+  if (lite) c.getContext('2d')!.scale(0.5, 0.5);
   const g = c.getContext('2d')!;
   g.fillStyle = color;
   g.fillRect(0, 0, 256, 512);
@@ -77,10 +82,20 @@ const keep = <T extends THREE.Material | THREE.BufferGeometry>(x: T): T => {
   x.userData.shared = true;
   return x;
 };
-const matShared = new Map<string, THREE.MeshPhysicalMaterial>();
-function surfaceMaterial(color: string, finish: SurfaceFinish, map: THREE.Texture | null = null): THREE.MeshPhysicalMaterial {
-  const key = `${color}|${finish}|${map?.uuid ?? ''}`;
+const matShared = new Map<string, THREE.MeshStandardMaterial>();
+/** Lite 3D: plain standard materials (no clearcoat / specular layers, cheaper shaders and less memory). */
+function liteMaterial(color: string, map: THREE.Texture | null, finish: SurfaceFinish) {
+  const f = FINISH[finish] ?? FINISH.matte;
+  return keep(new THREE.MeshStandardMaterial({ color: map ? '#ffffff' : color, map, roughness: Math.max(0.35, f.roughness), metalness: finish === 'metallic' ? 0.5 : 0 }));
+}
+function surfaceMaterial(color: string, finish: SurfaceFinish, map: THREE.Texture | null = null): THREE.MeshStandardMaterial {
+  const lite = liteGraphics();
+  const key = `${color}|${finish}|${map?.uuid ?? ''}|${lite}`;
   let m = matShared.get(key);
+  if (!m && lite) {
+    m = liteMaterial(color, map, finish);
+    matShared.set(key, m);
+  }
   if (!m) {
     const f = FINISH[finish] ?? FINISH.matte;
     m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : color, map, roughness: f.roughness, metalness: finish === 'metallic' ? 0.75 : 0.02, clearcoat: f.clearcoat, clearcoatRoughness: 0.02, envMapIntensity: f.env, specularIntensity: f.spec }));
@@ -95,15 +110,16 @@ const brass = new THREE.MeshStandardMaterial({ color: '#b08d57', metalness: 0.85
 const notchMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.9 });
 
 /** Material for a finish from the library: its colour, or its photo texture at real size once loaded. */
-function finishMaterial(f: Finish): THREE.MeshPhysicalMaterial {
+function finishMaterial(f: Finish): THREE.MeshStandardMaterial {
   // no photo yet: woodgrain colours get a drawn grain so they still read as wood
   if (!f.textureId && f.kind === 'woodgrain') return surfaceMaterial(f.color, f.finish, woodTexture(f.color, true));
   const map = f.textureId ? finishTexture(f.textureId) : null;
-  const key = `fin|${f.id}|${f.color}|${f.finish}|${map?.uuid ?? ''}|${f.textureSize}|${f.grain}`;
+  const lite = liteGraphics();
+  const key = `fin|${f.id}|${f.color}|${f.finish}|${map?.uuid ?? ''}|${f.textureSize}|${f.grain}|${lite}`;
   let m = matShared.get(key);
   if (!m) {
     const base = FINISH[f.finish] ?? FINISH.matte;
-    m = keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : f.color, map, roughness: base.roughness, metalness: f.finish === 'metallic' ? 0.75 : 0.02, clearcoat: base.clearcoat, clearcoatRoughness: 0.02, envMapIntensity: base.env, specularIntensity: base.spec }));
+    m = lite ? liteMaterial(f.color, map, f.finish) : keep(new THREE.MeshPhysicalMaterial({ color: map ? '#ffffff' : f.color, map, roughness: base.roughness, metalness: f.finish === 'metallic' ? 0.75 : 0.02, clearcoat: base.clearcoat, clearcoatRoughness: 0.02, envMapIntensity: base.env, specularIntensity: base.spec }));
     if (map) {
       m.userData.uvSize = Math.max(50, f.textureSize || 600);
       m.userData.grain = f.grain;
@@ -210,7 +226,8 @@ function boxMesh(b: PartBox, mat: THREE.Material, edges = true): THREE.Object3D 
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   if (b.meta?.ref) mesh.userData.ref = b.meta.ref;
-  if (!edges) return mesh;
+  // lite 3D: no outline per panel (halves the objects to draw)
+  if (!edges || liteGraphics()) return mesh;
   const group = new THREE.Group();
   group.add(mesh);
   const line = new THREE.LineSegments(boxEdges(b), edgeMat);
@@ -320,6 +337,41 @@ export interface SceneOptions {
   room?: boolean;
   /** colour / finish for appliances that have none of their own (a kitchen's appliance colour) */
   applianceColor?: string | null;
+  /** dress the scene: clothes on rails and shelves, pots on stoves, dishes in sinks, plates on islands */
+  decor?: boolean;
+}
+
+/** Pots on hobs and stoves, dishes in sinks (decor only). */
+function applianceDecor(a: { category: string; variant: string } & Parameters<typeof dishesInSink>[0], b: PartBox): THREE.Object3D | null {
+  if (a.category === 'hob' || a.category === 'cooker') return potsOnHob(b);
+  if (a.category === 'sink') return dishesInSink(a, b);
+  return null;
+}
+
+const CLOTHES_UNITS = new Set(['wardrobe', 'sliding_wardrobe', 'built_in']);
+
+/** Folded clothes on the shelves and garments on the rails of wardrobes and BICs. */
+function unitDecor(unit: Unit, build: UnitBuild): THREE.Group {
+  const g = new THREE.Group();
+  for (const r of build.rails) {
+    // room below the rail: down to the next shelf / bottom under it
+    const below = build.parts.filter((p) => p.role === 'shelf' || p.role === 'carcass').flatMap((p) => p.boxes).filter((b) => b.h < 40 && b.w > 100 && b.x < r.box.x + r.box.w && b.x + b.w > r.box.x && b.y + b.h <= r.box.y);
+    const floor = below.length ? Math.max(...below.map((b) => b.y + b.h)) : 0;
+    g.add(clothesOnRail(r.box, r.box.y - floor - 30));
+  }
+  if (CLOTHES_UNITS.has(unit.type)) {
+    const flat = build.parts.filter((p) => p.role === 'shelf' || p.role === 'carcass').flatMap((p) => p.boxes).filter((b) => b.h < 40 && b.w > 100 && !b.meta?.shape);
+    for (const p of build.parts.filter((q) => q.role === 'shelf'))
+      for (const sb of p.boxes) {
+        if (sb.h >= 40 || sb.w < 250 || sb.meta?.shape) continue;
+        const top = sb.y + sb.h;
+        const above = flat.filter((b) => b !== sb && b.y >= top && b.x < sb.x + sb.w - 5 && b.x + b.w > sb.x + 5).map((b) => b.y);
+        const railAbove = build.rails.some((r) => r.box.y > top && r.box.x < sb.x + sb.w && r.box.x + r.box.w > sb.x && r.box.y - top < 1100);
+        if (railAbove) continue;
+        g.add(foldedOnShelf(sb, above.length ? Math.min(...above) - top : 300));
+      }
+  }
+  return g;
 }
 
 export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt: SceneOptions): THREE.Group {
@@ -441,6 +493,7 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
   }
 
   for (const r of build.rails) root.add(railObject(r.box));
+  if (opt.decor) root.add(unitDecor(unit, build));
   for (const ins of build.inserts) {
     const acc = cat.accessories.find((x) => x.id === ins.accessoryId);
     const o = insertObject(ins.accessoryId, acc?.name ?? '', ins.box);
@@ -453,6 +506,8 @@ export function buildUnitObject(unit: Unit, build: UnitBuild, cat: Catalog, opt:
     const o = applianceObject(a, ap.box, ap.color || opt.applianceColor);
     if (ap.ref) o.traverse((c) => (c.userData.ref = ap.ref));
     root.add(o);
+    const dec = opt.decor ? applianceDecor(a, ap.box) : null;
+    if (dec) root.add(dec);
   }
 
   // LED lights: glowing strips, plus real light sources when lights are on
@@ -594,6 +649,8 @@ export function buildRunObject(run: Run, rb: RunBuild, cat: Catalog, opt: SceneO
     } else {
       const a = cat.appliances.find((x) => x.id === ep.applianceId);
       if (a) g.add(applianceObject(a, ep.box, ep.color));
+      const dec = a && opt.decor ? applianceDecor(a, ep.box) : null;
+      if (dec) g.add(dec);
     }
     const tr = legTransform(run, ep.place);
     g.position.set(tr.x, 0, tr.z);
@@ -625,10 +682,21 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
         const mat = surfaceMaterial(bd?.color ?? '#b08d57', bd?.finish ?? 'matte', bd?.texture === 'wood' ? woodTexture(bd.color, true) : null);
         for (const bx of part.boxes) sg.add(boxMesh(bx, mat, false));
       }
+      // place settings on a counter without cabinets
+      if (opt.decor && piece.counter) {
+        const tops = build.parts.filter((pt) => pt.kind === 'counter').flatMap((pt) => pt.boxes);
+        const t = tops.sort((p, q) => q.y + q.h - (p.y + p.h) || q.w * q.d - p.w * p.d)[0];
+        if (t) sg.add(platesOnTop(t, 'front', stoolPieces(a, cat).length || undefined));
+      }
       o = sg;
     } else {
       const ap = pieceAppliance(piece, cat);
-      if (ap) o = applianceObject(ap, { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth }, piece.color);
+      if (ap) {
+        const bx = { x: 0, y: 0, z: 0, w: ap.width, h: ap.height, d: ap.depth };
+        o = applianceObject(ap, bx, piece.color);
+        const dec = opt.decor ? applianceDecor(ap, bx) : null;
+        if (dec) o.add(dec);
+      }
     }
     if (!o) continue;
     const g = new THREE.Group();
@@ -671,6 +739,14 @@ export function buildAssemblyObject(a: Assembly, ab: AssemblyBuild, cat: Catalog
     const cut = holesIn(ab.top, hs);
     const mat = counterMaterial(cat, counter);
     root.add(cut.length ? slabWithHoles(ab.top.x, ab.top.z, ab.top.w, ab.top.d, ab.top.y, ab.top.h, cut, mat) : boxMesh(ab.top, mat));
+    // plates on the island worktop (not where there is a sink or hob in it)
+    const busy = ab.pieces.some(({ build }) => build?.appliances.some((x) => /sink|hob/.test(cat.appliances.find((q) => q.id === x.applianceId)?.category ?? '')));
+    if (opt.decor && !busy) {
+      const n = stoolPieces(a, cat).length;
+      const side = seatingSide(a, cat);
+      const seats = n && (side === 'front' || side === 'back') ? side : 'both';
+      root.add(platesOnTop(ab.top, seats, n || undefined));
+    }
   }
   return root;
 }
@@ -750,6 +826,7 @@ export function createStage(renderer: THREE.WebGLRenderer, shadowSize = 2048) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#eef0f3');
+  const lite = liteGraphics();
   let env = envCache.get(renderer);
   if (!env) {
     const pm = new THREE.PMREMGenerator(renderer);
@@ -757,12 +834,14 @@ export function createStage(renderer: THREE.WebGLRenderer, shadowSize = 2048) {
     pm.dispose();
     envCache.set(renderer, env);
   }
-  scene.environment = env;
+  scene.environment = env ?? null;
   scene.environmentIntensity = 0.55;
-  const hemi = new THREE.HemisphereLight('#ffffff', '#b9b3a8', 1.1);
+  // lite 3D has no shadows: a slightly brighter sky light balances the picture
+  const hemiBase = lite ? 1.3 : 1.1;
+  const hemi = new THREE.HemisphereLight('#ffffff', '#b9b3a8', hemiBase);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffffff', 2.2);
-  sun.castShadow = true;
+  sun.castShadow = shadowSize > 0;
   sun.shadow.mapSize.set(shadowSize || 512, shadowSize || 512);
   sun.shadow.bias = -0.0005;
   scene.add(sun);
@@ -772,7 +851,7 @@ export function createStage(renderer: THREE.WebGLRenderer, shadowSize = 2048) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.ShadowMaterial({ opacity: 0.18 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor);
+  if (shadowSize > 0) scene.add(floor);
   const camera = new THREE.PerspectiveCamera(35, 1, 10, 100000);
 
   let content: THREE.Object3D | null = null;
@@ -836,7 +915,7 @@ export function createStage(renderer: THREE.WebGLRenderer, shadowSize = 2048) {
   let light = { exposure: 1, reflections: 1, sun: 1 };
   const applyLight = () => {
     const night = isNight;
-    hemi.intensity = (night ? 0.12 : 1.1) * (0.6 + 0.4 * light.sun);
+    hemi.intensity = (night ? 0.12 : hemiBase) * (0.6 + 0.4 * light.sun);
     sun.intensity = (night ? 0.05 : 2.2) * light.sun;
     fill.intensity = (night ? 0.03 : 0.6) * (0.5 + 0.5 * light.sun);
     scene.environmentIntensity = (night ? 0.08 : 0.55) * light.reflections;
@@ -880,11 +959,23 @@ const lowMemory = () => {
   const n = navigator as Navigator & { deviceMemory?: number };
   return /Android|iPhone|iPad/i.test(navigator.userAgent) || (n.deviceMemory ?? 8) <= 4;
 };
+let stillIdle: ReturnType<typeof setTimeout> | null = null;
+/** Lite 3D: give the picture renderer's graphics memory back soon after the last picture. */
+function releaseStillSoon() {
+  if (stillIdle) clearTimeout(stillIdle);
+  stillIdle = setTimeout(() => {
+    stillStage?.dispose();
+    stillRenderer?.dispose();
+    stillRenderer?.forceContextLoss();
+    stillRenderer = null;
+    stillStage = null;
+  }, 4000);
+}
 
 function still(obj: THREE.Object3D, bounds: Bounds, width: number, height: number, mime: string, view: ViewName, night = false, dir?: [number, number, number]): string | null {
   try {
     if (!stillRenderer) {
-      stillRenderer = new THREE.WebGLRenderer({ antialias: !lowMemory(), preserveDrawingBuffer: true, powerPreference: 'low-power' });
+      stillRenderer = new THREE.WebGLRenderer({ antialias: !lowMemory() && !liteGraphics(), preserveDrawingBuffer: true, powerPreference: 'low-power' });
       stillRenderer.debug.checkShaderErrors = false;
       stillRenderer.domElement.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
@@ -892,7 +983,7 @@ function still(obj: THREE.Object3D, bounds: Bounds, width: number, height: numbe
         stillStage = null;
       });
     }
-    if (!stillStage) stillStage = createStage(stillRenderer, lowMemory() ? 1024 : 2048);
+    if (!stillStage) stillStage = createStage(stillRenderer, liteGraphics() ? 0 : lowMemory() ? 1024 : 2048);
     const stage = stillStage;
     stillRenderer.setPixelRatio(1);
     stillRenderer.setSize(width, height, false);
@@ -904,6 +995,7 @@ function still(obj: THREE.Object3D, bounds: Bounds, width: number, height: numbe
     stillRenderer.render(stage.scene, stage.camera);
     const url = stillRenderer.domElement.toDataURL(mime, 0.88);
     stage.clear();
+    if (liteGraphics()) releaseStillSoon();
     return url;
   } catch {
     return null;

@@ -2,6 +2,22 @@
 
 _En-Quote was called WoodQuote by 2601 up to version 2.3._
 
+## 3.2.6 — Stools, marble TV walls, stone counters, raised cabinet over the hood, 3D decor and lighter 3D for 2 GB tablets (2026-12-09)
+
+### Added
+- Stools: tap “Add stool” on an island, counter or any group and each new stool goes in with all the stools spaced evenly along the worktop edge (equal spaces between them and at both ends); choose the edge (front, back or an end) and the stool: counter stool, bar stool or stool with a backrest. Islands and counters can also start with a number of stools. Stools are priced on the quotation
+- Marble TV walls: “TV wall unit – marble wall” (a marble wall behind the TV between the two tall displays) and “TV stand with marble wall” (marble cladding on the TV wall from the floor up) in the room palette and Cabinet row presets
+- Stone slab types for counters without cabinets: granite (black, white, grey, honed), quartz (Calacatta, concrete), marble (Carrara, Nero Marquina, Emperador), quartzite, sintered stone and terrazzo, grouped by stone type wherever a slab or wall panel is chosen
+- Raised wall cabinet over the hood: the new “Hood with a raised cabinet above” option puts a shorter cabinet above the hood, lifted with its top in line with the cabinets beside it, and the hood fills the space below. New kitchens start with it
+- Optional 3D decor (shirt button on the 3D view): clothes on hanging rails, folded clothes on wardrobe and BIC shelves, pots on stoves and hobs, dishes in the sink and on the drainer, and place settings with a fruit bowl on islands and counters. It is only for the pictures and is not priced
+- Low-memory 3D for 2–3 GB tablets and phones (e.g. Samsung Galaxy Tab A), picked automatically: no shadows, simpler materials, smaller textures, no panel outlines, one 3D view at a time (the 3D view pauses while the render studio is open), and the render studio makes HD / Full HD pictures and HD video without ambient occlusion or photoreal path tracing. Choose it any time in Settings › 3D quality
+
+### Updated
+- Counter without cabinets: slats are now fixed over the stone (on the cladding or waterfall ends) instead of replacing it; older counters with slat cladding become stone with slats over it
+
+### Fixed
+- Corner wall cupboards can now have glass doors (also frameless or open): choose it on the corner in Walls & cabinets, and the choice is kept when the kitchen recalculates
+
 ## 3.2.5 — Android tablet layout, one-tap cabinet delete, lighter L and U kitchens (2026-12-09)
 
 ### Added

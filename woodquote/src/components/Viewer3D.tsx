@@ -1,4 +1,4 @@
-import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Sparkles, SunMedium } from 'lucide-react';
+import { Camera, DoorClosed, DoorOpen, Eye, EyeOff, Lightbulb, LightbulbOff, Shirt, Sparkles, SunMedium } from 'lucide-react';
 import { addRender, blobFromCanvas } from '../app/media';
 import { useSaves } from '../app/savepoints';
 import { currentQuoteId, useStudio } from '../render/studioState';
@@ -80,6 +80,10 @@ export default function Viewer3D(props: Props) {
   const quality = usePrefs((s) => s.renderQuality);
   const [gen, setGen] = useState(0);
   const [lost, setLost] = useState(false);
+  // lite 3D: only one 3D picture at a time, so this view lets go of its graphics memory while the render studio is open
+  const studioOpen = useStudio((s) => !!s.scene);
+  if (quality === 'lite' && studioOpen)
+    return <div className={`relative min-w-0 flex items-center justify-center bg-stone-100 text-xs text-stone-500 ${props.className ?? 'h-72 w-full'}`}>3D view paused while the render studio is open</div>;
   return (
     <div className={`relative min-w-0 ${props.className ?? 'h-72 w-full'}`}>
       <ViewerInner key={`${quality}|${gen}`} {...props} className="h-full w-full" onLost={() => setLost(true)} />
@@ -115,6 +119,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
   const [fronts, setFronts] = useState(true);
   const [open, setOpen] = useState(false);
   const [lights, setLights] = useState(false);
+  const decor = usePrefs((s) => s.viewDecor) ?? false;
 
   useEffect(() => {
     const el = host.current!;
@@ -262,7 +267,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
     const timer = window.setTimeout(() => {
       const c = ctx.current;
       if (!c) return;
-      const opt = { showFronts: fronts, openDoors: open, lightsOn: lights, highlight: highlight ?? null };
+      const opt = { showFronts: fronts, openDoors: open, lightsOn: lights, highlight: highlight ?? null, decor };
       // clean = for the render studio: no selection outlines or highlights
       let make: (clean: boolean, lit?: boolean) => THREE.Object3D;
       let bounds;
@@ -309,7 +314,7 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
       c.invalidate();
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [unit, build, run, runBuild, assembly, assemblyBuild, catalog, fronts, open, lights, highlight, selectedUnitId, view, extraBoxes, room, roomItems, selectedItemId, texVersion]);
+  }, [unit, build, run, runBuild, assembly, assemblyBuild, catalog, fronts, open, lights, decor, highlight, selectedUnitId, view, extraBoxes, room, roomItems, selectedItemId, texVersion]);
 
   /** The camera as it is now, so the capture can be re-rendered from the same angle. */
   const cameraNow = () => {
@@ -394,6 +399,9 @@ function ViewerInner({ onLost, catalog, unit, build, run, runBuild, assembly, as
           </button>
           <button className={chip(lights)} onClick={() => setLights(!lights)} title="Lights on (night view)" aria-label="Toggle lights">
             {lights ? <Lightbulb size={14} /> : <LightbulbOff size={14} />}
+          </button>
+          <button className={chip(decor)} onClick={() => usePrefs.getState().set({ viewDecor: !decor })} title={decor ? 'Hide decor' : 'Show decor: clothes on rails and shelves, pots, dishes, plates'} aria-label="Toggle decor">
+            <Shirt size={14} />
           </button>
           <button className={chip(lightPanel)} onClick={() => setLightPanel(!lightPanel)} title="Light control: brightness, reflections, sun" aria-label="Light control">
             <SunMedium size={14} />

@@ -72,6 +72,7 @@ export const assemblyUnits = (a: Assembly): Unit[] => a.pieces.map((p) => p.unit
 export function syncAssembly(a: Assembly, cat: Catalog) {
   const counter = cat.countertops.find((c) => c.id === a.top.countertopId) ?? null;
   if (a.layout === 'row') layoutRow(a, cat);
+  spaceStools(a, cat);
   for (const p of a.pieces) {
     p.rot = ((Math.round(p.rot) % 360) + 360) % 360;
     const u = p.unit;
@@ -83,6 +84,92 @@ export function syncAssembly(a: Assembly, cat: Catalog) {
       u.height = Math.max(200, a.top.height - counter.thickness);
     }
   }
+}
+
+/* ------------------------------------------------------------------ stools */
+
+export const isStool = (p: AssemblyPiece, cat: Catalog) => !p.unit && !!p.applianceId && /stool/i.test(cat.appliances.find((x) => x.id === p.applianceId)?.variant ?? '');
+export const stoolPieces = (a: Assembly, cat: Catalog) => a.pieces.filter((p) => isStool(p, cat));
+
+/** The worktop (or counter) edge stools line up along, in group plan coordinates. */
+function seatingSpan(a: Assembly, cat: Catalog) {
+  const counter = cat.countertops.find((c) => c.id === a.top.countertopId) ?? null;
+  const cb = coreBounds(a, cat);
+  const under = a.pieces.some((p) => p.underTop && p.unit && p.unit.mount === 'floor');
+  const o = a.top.overhang;
+  if (counter && under && cb) return { x0: cb.x0 - o.left, x1: cb.x1 + o.right, z0: cb.z0 - o.back, z1: cb.z1 + o.front, h: a.top.height, over: o };
+  const floor = (p: AssemblyPiece) => !isStool(p, cat) && !p.slats && !(p.unit && p.unit.mount === 'wall');
+  if (!a.pieces.some(floor)) return null;
+  const b = assemblyBounds(a, cat, floor);
+  const h = Math.max(...a.pieces.filter(floor).map((p) => pieceRect(p, cat).h));
+  return { ...b, h, over: { front: 0, back: 0, left: 0, right: 0 } };
+}
+
+/** Which edge stools go along: the group's choice, else the edge with the biggest worktop overhang, else the front. */
+export function seatingSide(a: Assembly, cat: Catalog): 'front' | 'back' | 'left' | 'right' {
+  if (a.seating?.side) return a.seating.side;
+  const s = seatingSpan(a, cat);
+  if (!s) return 'front';
+  const sides = (['front', 'back', 'left', 'right'] as const).filter((k) => s.over[k] >= 150);
+  return sides.sort((p, q) => s.over[q] - s.over[p])[0] ?? 'front';
+}
+
+/** The stool that suits a worktop height: counter stools up to ~950 mm, bar stools above. */
+export function stoolFor(height: number, cat: Catalog) {
+  const stools = cat.appliances.filter((x) => /stool/i.test(x.variant) && !/back/i.test(x.variant));
+  const seat = height >= 1000 ? 750 : 650;
+  return stools.sort((p, q) => Math.abs(p.height - seat) - Math.abs(q.height - seat))[0] ?? cat.appliances.find((x) => /stool/i.test(x.variant));
+}
+
+/**
+ * Stools stand along the seating edge with equal spaces between them and at
+ * both ends, tucked a little under the worktop overhang.
+ */
+export function spaceStools(a: Assembly, cat: Catalog) {
+  const stools = stoolPieces(a, cat);
+  if (!stools.length) return;
+  const s = seatingSpan(a, cat);
+  if (!s) return;
+  const side = seatingSide(a, cat);
+  const along = side === 'front' || side === 'back';
+  const L = along ? s.x1 - s.x0 : s.z1 - s.z0;
+  const sizes = stools.map((p) => pieceRect(p, cat));
+  const total = sizes.reduce((t, r) => t + (r.x1 - r.x0), 0);
+  const gap = Math.max(0, (L - total) / (stools.length + 1));
+  let at = (along ? s.x0 : s.z0) + gap;
+  stools.forEach((p, i) => {
+    const w = sizes[i].x1 - sizes[i].x0;
+    const d = sizes[i].z1 - sizes[i].z0;
+    const tuck = Math.min(s.over[side], d * 0.45);
+    const mid = at + w / 2;
+    at += w + gap;
+    // facing away from the worktop (the person sits facing it)
+    p.rot = { front: 0, back: 180, left: 90, right: 270 }[side];
+    const out = d / 2 - tuck;
+    const [cx, cz] = side === 'front' ? [mid, s.z1 + out] : side === 'back' ? [mid, s.z0 - out] : side === 'left' ? [s.x0 - out, mid] : [s.x1 + out, mid];
+    // place the stool's own centre at (cx, cz)
+    const [ox, oz] = turn(w / 2, d / 2, { x: 0, z: 0, rot: p.rot });
+    p.x = Math.round(cx - ox);
+    p.z = Math.round(cz - oz);
+    p.underTop = false;
+  });
+}
+
+/** Add one more stool (all stools re-spaced evenly). */
+export function addStool(a: Assembly, cat: Catalog, applianceId?: string | null) {
+  const last = stoolPieces(a, cat).at(-1);
+  const id = applianceId ?? last?.applianceId ?? stoolFor(seatingSpan(a, cat)?.h ?? 900, cat)?.id;
+  if (!id) return;
+  a.pieces.push(appliancePiece(id));
+  spaceStools(a, cat);
+}
+
+/** Take one stool away (the rest re-spaced evenly). */
+export function removeStool(a: Assembly, cat: Catalog) {
+  const last = stoolPieces(a, cat).at(-1);
+  if (!last) return;
+  a.pieces = a.pieces.filter((p) => p !== last);
+  spaceStools(a, cat);
 }
 
 export interface AssemblyBuild {
@@ -225,38 +312,44 @@ export function buildCounterOnly(c: CounterOnly, cat: Catalog): UnitBuild {
   const under = H - ct;
   if (top) b.parts.push({ key: 'co-top', name: `Counter top – ${top.name}`, role: 'counter', kind: 'counter', materialId: top.id, length: Math.round(c.width), width: Math.round(c.depth), thickness: ct, qty: 1, edgeLength: 0, edgingId: null, boxes: [{ x: 0, y: under, z: 0, w: c.width, h: ct, d: c.depth }] });
   else b.warnings.push('Choose a worktop material for the counter.');
-  const faces: { key: 'front' | 'left' | 'right'; box: Box3; len: number }[] = [];
+  // older counters with "slats" cladding: stone like the top, slats fixed over it
+  const legacySlats = c.cladSource === 'slats';
+  const slats = c.support === 'wall' ? null : (c.slatsOver ?? (legacySlats ? { boardId: c.cladId ?? null, width: 40, gap: 15 } : null));
+  const src = legacySlats ? 'counter' : (c.cladSource ?? 'counter');
+  const stoneId = legacySlats ? c.countertopId : (c.cladId ?? c.countertopId);
+  const slatBoard = slats ? (cat.boards.find((x) => x.id === slats.boardId) ?? cat.boards[0]) : undefined;
+  const st0 = slats ? (slatBoard?.thickness ?? 18) : 0;
+  const faces: { key: 'front' | 'left' | 'right'; len: number }[] = [];
   if (c.support !== 'wall') {
-    if (c.left !== false) faces.push({ key: 'left', box: { x: 0, y: 0, z: 0, w: ct, h: under, d: c.depth }, len: c.depth });
-    if (c.right !== false) faces.push({ key: 'right', box: { x: c.width - ct, y: 0, z: 0, w: ct, h: under, d: c.depth }, len: c.depth });
-    if (c.support === 'clad' && c.front !== false) faces.push({ key: 'front', box: { x: 0, y: 0, z: c.depth - 20, w: c.width, h: under, d: 20 }, len: c.width });
+    if (c.left !== false) faces.push({ key: 'left', len: c.depth });
+    if (c.right !== false) faces.push({ key: 'right', len: c.depth });
+    if (c.support === 'clad' && c.front !== false) faces.push({ key: 'front', len: c.width });
   }
+  /** a panel of thickness t on a face, set in from the outside by `inset` (room for slats on top) */
+  const faceBox = (key: 'front' | 'left' | 'right', t: number, inset: number): Box3 =>
+    key === 'front' ? { x: 0, y: 0, z: c.depth - inset - t, w: c.width, h: under, d: t } : key === 'left' ? { x: inset, y: 0, z: 0, w: t, h: under, d: c.depth } : { x: c.width - inset - t, y: 0, z: 0, w: t, h: under, d: c.depth };
   for (const f of faces) {
     const name = f.key === 'front' ? 'front' : `${f.key} end`;
     if (c.support === 'waterfall' && top) {
       // the worktop stone turns down to the floor
-      b.parts.push({ key: `co-${f.key}`, name: `Waterfall ${name} – ${top.name}`, role: 'counter', kind: 'counter', materialId: top.id, length: Math.round(f.len), width: Math.round(under), thickness: ct, qty: 1, edgeLength: 0, edgingId: null, boxes: [f.box] });
-      continue;
-    }
-    const src = c.cladSource ?? 'counter';
-    if (src === 'counter') {
-      const st = cat.countertops.find((x) => x.id === (c.cladId ?? c.countertopId));
-      if (st) b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name} – ${st.name}`, role: 'counter', kind: 'counter', materialId: st.id, length: Math.round(f.len), width: Math.round(under), thickness: st.thickness, qty: 1, edgeLength: 0, edgingId: null, boxes: [{ ...f.box, w: f.key === 'front' ? f.box.w : st.thickness, d: f.key === 'front' ? st.thickness : f.box.d, z: f.key === 'front' ? c.depth - st.thickness : 0, x: f.key === 'right' ? c.width - st.thickness : f.box.x }] });
+      b.parts.push({ key: `co-${f.key}`, name: `Waterfall ${name} – ${top.name}`, role: 'counter', kind: 'counter', materialId: top.id, length: Math.round(f.len), width: Math.round(under), thickness: ct, qty: 1, edgeLength: 0, edgingId: null, boxes: [faceBox(f.key, ct, st0)] });
+    } else if (src === 'counter') {
+      const sl = cat.countertops.find((x) => x.id === stoneId);
+      if (sl) b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name} – ${sl.name}`, role: 'counter', kind: 'counter', materialId: sl.id, length: Math.round(f.len), width: Math.round(under), thickness: sl.thickness, qty: 1, edgeLength: 0, edgingId: null, boxes: [faceBox(f.key, sl.thickness, st0)] });
     } else {
       const bd = cat.boards.find((x) => x.id === c.cladId) ?? cat.boards[0];
       const t = bd?.thickness ?? 18;
-      const box: Box3 = { ...f.box, w: f.key === 'front' ? f.box.w : t, d: f.key === 'front' ? t : f.box.d, z: f.key === 'front' ? c.depth - t : 0, x: f.key === 'right' ? c.width - t : f.box.x };
-      if (src === 'board') b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name}`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: Math.round(f.len), thickness: t, qty: 1, edgeLength: (2 * (under + f.len)) / 1000, edgingId: null, boxes: [box] });
-      else {
-        // slats with 15 mm gaps on a backing board
-        const sw = 40;
-        const gap = 15;
-        const n = Math.max(1, Math.floor((f.len + gap) / (sw + gap)));
-        const step = n > 1 ? (f.len - sw) / (n - 1) : 0;
-        const boxes: Box3[] = Array.from({ length: n }, (_, k) => (f.key === 'front' ? { x: k * step, y: 0, z: c.depth - t, w: sw, h: under, d: t } : { x: box.x, y: 0, z: k * step, w: t, h: under, d: sw }));
-        b.parts.push({ key: `co-${f.key}-slat`, name: `Cladding slats ${sw}mm (${name})`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: sw, thickness: t, qty: n, edgeLength: 0, edgingId: null, boxes });
-        b.parts.push({ key: `co-${f.key}-back`, name: `Backing board behind slats (${name})`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: Math.round(f.len), thickness: t, qty: 1, edgeLength: 0, edgingId: null, boxes: [] });
-      }
+      b.parts.push({ key: `co-${f.key}`, name: `Cladding ${name}`, role: 'finish', kind: 'board', materialId: bd?.id ?? null, length: Math.round(under), width: Math.round(f.len), thickness: t, qty: 1, edgeLength: (2 * (under + f.len)) / 1000, edgingId: null, boxes: [faceBox(f.key, t, st0)] });
+    }
+    if (slats && slatBoard) {
+      // slats with even gaps, fixed over the stone
+      const sw = Math.max(10, slats.width);
+      const gap = Math.max(0, slats.gap);
+      const n = Math.max(1, Math.floor((f.len + gap) / (sw + gap)));
+      const step = n > 1 ? (f.len - sw) / (n - 1) : 0;
+      const outer = faceBox(f.key, st0, 0);
+      const boxes: Box3[] = Array.from({ length: n }, (_, k) => (f.key === 'front' ? { ...outer, x: k * step, w: sw } : { ...outer, z: k * step, d: sw }));
+      b.parts.push({ key: `co-${f.key}-slat`, name: `Slats ${sw}mm over the stone (${name}) – ${slatBoard.name}`, role: 'finish', kind: 'board', materialId: slatBoard.id, length: Math.round(under), width: sw, thickness: st0, qty: n, edgeLength: (n * 2 * (under + sw)) / 1000, edgingId: null, boxes });
     }
   }
   if (c.support === 'wall') {
@@ -265,7 +358,7 @@ export function buildCounterOnly(c: CounterOnly, cat: Catalog): UnitBuild {
     b.hardware.push({ key: 'co-anchor', accessoryId: 'fx-anchor', qty: n * 3, reason: 'Heavy wall anchors for the brackets' });
     if (c.depth > 450) b.warnings.push('A wall-hung counter deeper than 450mm needs a strong (brick / block) wall and heavy brackets.');
   } else {
-    b.hardware.push({ key: 'co-adhesive', accessoryId: 'fx-silicone', qty: Math.max(1, faces.length), reason: 'Adhesive / silicone for the cladding and ends' });
+    b.hardware.push({ key: 'co-adhesive', accessoryId: 'fx-silicone', qty: Math.max(1, faces.length * (slats ? 2 : 1)), reason: slats ? 'Adhesive / silicone for the stone and the slats over it' : 'Adhesive / silicone for the cladding and ends' });
     if (c.support === 'clad' && c.front === false && c.left === false && c.right === false) b.warnings.push('Choose at least one face to clad.');
   }
   return b;
@@ -336,11 +429,14 @@ export function buildSlats(s: SlatWall, cat: Catalog): UnitBuild {
 }
 
 /** A solid wall panel / backsplash (stone, tiles or board), e.g. behind a TV. */
-export function wallPanelPiece(width: number, height: number, bottom: number, cat?: Catalog): AssemblyPiece {
+export function wallPanelPiece(width: number, height: number, bottom: number, cat?: Catalog, prefer: RegExp = /porcelain|slate|tile/i): AssemblyPiece {
   const p = slatPiece(width, height, bottom);
-  p.slats = { ...p.slats!, style: 'panel', panelSource: 'counter', panelId: cat?.countertops.find((c) => /porcelain|slate|tile/i.test(c.name))?.id ?? cat?.countertops[0]?.id ?? null };
+  p.slats = { ...p.slats!, style: 'panel', panelSource: 'counter', panelId: cat?.countertops.find((c) => prefer.test(c.name))?.id ?? (prefer.test('marble') ? 'c-marble-carrara' : cat?.countertops[0]?.id) ?? null };
   return p;
 }
+
+/** A marble feature wall (one stone panel), e.g. the wall space behind a TV stand. */
+export const marblePanelPiece = (width: number, height: number, bottom: number, cat?: Catalog) => wallPanelPiece(width, height, bottom, cat, /marble/i);
 
 export function slatPiece(width = 1800, height = 2400, bottom = 0, materialId = 'b-mdf18-walnut'): AssemblyPiece {
   return { id: uid('gp'), unit: null, applianceId: null, x: 0, z: 0, rot: 0, underTop: false, slats: { width, height, bottom, slatWidth: 40, slatGap: 15, materialId, backerId: null } };
@@ -357,6 +453,21 @@ export function slatGroup(width = 1800, height = 2400, materialId?: string): Ass
 export function wallPanelGroup(cat: Catalog, width = 1800, height = 1200, bottom = 600): Assembly {
   const g = newAssembly('Wall panel / backsplash');
   g.pieces.push(wallPanelPiece(width, height, bottom, cat));
+  return g;
+}
+
+/** A TV stand with a marble wall behind it, from the floor up to `height`. */
+export function tvMarbleGroup(cat: Catalog, width = 1800, height = 2400): Assembly {
+  const g = newAssembly('TV stand with marble wall');
+  g.layout = 'row';
+  g.top = { ...g.top, countertopId: null };
+  const u = createUnit('tv_stand');
+  u.width = Math.round(width);
+  u.name = 'TV stand';
+  u.installType = 'builtIn';
+  const p = unitPiece(u);
+  p.underTop = false;
+  g.pieces.push(p, marblePanelPiece(width, height, 0, cat));
   return g;
 }
 
@@ -580,6 +691,7 @@ export function layoutRow(a: Assembly, cat: Catalog) {
   let host: { x: number; w: number; above: AssemblyPiece[] } | null = null;
   const hosts: { x: number; w: number; above: AssemblyPiece[] }[] = [];
   for (const p of a.pieces) {
+    if (isStool(p, cat)) continue;
     p.rot = 0;
     p.z = 0;
     const r = pieceRect(p, cat);
@@ -615,7 +727,7 @@ export function layoutRow(a: Assembly, cat: Catalog) {
   // cabinets in front of wall slats stand off the wall by the slats' depth
   const slats = a.pieces.filter((p) => p.slats);
   for (const p of a.pieces) {
-    if (p.slats) continue;
+    if (p.slats || isStool(p, cat)) continue;
     const r = pieceRect(p, cat);
     const x0 = p.x + r.x0;
     const x1 = p.x + r.x1;
@@ -630,18 +742,19 @@ export const rowLength = (a: Assembly, cat: Catalog) => {
   return Math.round(b.x1 - b.x0);
 };
 
-export type RowPreset = 'kitchen' | 'bic' | 'wardrobe' | 'tv' | 'display' | 'empty';
+export type RowPreset = 'kitchen' | 'bic' | 'wardrobe' | 'tv' | 'tv_marble' | 'display' | 'empty';
 export const ROW_PRESETS: { id: RowPreset; label: string; hint: string }[] = [
   { id: 'kitchen', label: 'Kitchen row', hint: 'Base cupboards under a worktop with wall cupboards above, for any wall' },
   { id: 'bic', label: 'BIC wall', hint: 'Built-in cupboards side by side, floor to ceiling' },
   { id: 'wardrobe', label: 'Wardrobe wall', hint: 'Hinged wardrobes side by side' },
-  { id: 'tv', label: 'TV wall unit', hint: 'TV stand between two tall displays, shelf above' },
+  { id: 'tv', label: 'TV wall unit', hint: 'TV stand between two tall displays, shelf above, slats behind the TV' },
+  { id: 'tv_marble', label: 'TV wall unit – marble wall', hint: 'TV stand between two tall displays, a marble wall behind the TV' },
   { id: 'display', label: 'Display / shelving wall', hint: 'Open display units side by side' },
   { id: 'empty', label: 'Empty row', hint: 'Add your own cabinets one by one' },
 ];
 
 /** A row of cabinets for a wall `width` mm long and `height` mm high. */
-export function rowGroup(preset: RowPreset, width = 2400, height = 2400): Assembly {
+export function rowGroup(preset: RowPreset, width = 2400, height = 2400, cat?: Catalog): Assembly {
   const label = ROW_PRESETS.find((p) => p.id === preset)?.label ?? 'Cabinet row';
   const g = newAssembly(label);
   g.layout = 'row';
@@ -688,16 +801,21 @@ export function rowGroup(preset: RowPreset, width = 2400, height = 2400): Assemb
   } else if (preset === 'bic') split('built_in', height);
   else if (preset === 'wardrobe') split('wardrobe', height);
   else if (preset === 'display') split('bookshelf', Math.min(height, 2100));
-  else if (preset === 'tv') {
+  else if (preset === 'tv' || preset === 'tv_marble') {
     const side = Math.max(400, Math.min(600, Math.round(width * 0.18)));
     const mid = Math.max(900, width - 2 * side);
     add('bookshelf', side, Math.min(height, 2000), { name: 'Tall display (left)' });
     const stand = add('tv_stand', mid, undefined, { name: 'TV stand' });
     stand.installType = 'builtIn';
     stand.overhang = { ...stand.overhang, left: 0, right: 0 };
-    add('kitchen_wall', mid, 350, { name: 'Shelf unit above the TV', mount: 'wall', mountHeight: Math.min(height, 2000) - 350, depth: 300 });
-    // slatted feature wall behind the TV, between the stand and the shelf
-    g.pieces.push(slatPiece(mid, Math.min(height, 2000) - 350 - 500, 500));
+    if (preset === 'tv') {
+      add('kitchen_wall', mid, 350, { name: 'Shelf unit above the TV', mount: 'wall', mountHeight: Math.min(height, 2000) - 350, depth: 300 });
+      // slatted feature wall behind the TV, between the stand and the shelf
+      g.pieces.push(slatPiece(mid, Math.min(height, 2000) - 350 - 500, 500));
+    } else {
+      // marble feature wall filling the TV wall space, floor to the top of the displays
+      g.pieces.push(marblePanelPiece(mid, Math.min(height, 2000), 0, cat));
+    }
     add('bookshelf', side, Math.min(height, 2000), { name: 'Tall display (right)' });
   }
   return g;

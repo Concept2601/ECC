@@ -490,6 +490,34 @@ function bin(k: Builder, l: ApplianceLook, b: Box3) {
   k.box(b.x + b.w * 0.3, b.y, b.z + b.d - 10, b.w * 0.4, 20, 60, rubber(), 6);
 }
 
+/** A stool: padded round seat, four slim legs, a footrest ring and an optional backrest (on the front, away from the counter). */
+function stool(k: Builder, a: Appliance, l: ApplianceLook, b: Box3) {
+  const back = /back/i.test(a.variant);
+  const seatH = back ? Math.min(b.h, 650) : b.h;
+  const cx = b.x + b.w / 2;
+  const cz = b.z + b.d / 2;
+  const r = Math.min(b.w, b.d) / 2 - 10;
+  const seat = lookMaterial(l);
+  const metal = flat('#1c1d20', 0.35, 0.7);
+  k.cyl(cx, b.y + seatH - 25, cz, r, 50, seat, 'y', 40);
+  k.cyl(cx, b.y + seatH - 55, cz, r * 0.82, 12, metal, 'y', 32);
+  const leg = r * 0.62;
+  const legH = seatH - 55;
+  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) k.cyl(cx + dx * leg * 0.72, b.y + legH / 2, cz + dz * leg * 0.72, 11, legH, metal, 'y', 14);
+  // footrest: four rails at about a third of the height
+  const fy = b.y + Math.min(300, seatH * 0.42);
+  const fl = leg * 0.72;
+  k.cyl(cx, fy, cz - fl, 8, fl * 2, metal, 'x', 12);
+  k.cyl(cx, fy, cz + fl, 8, fl * 2, metal, 'x', 12);
+  k.cyl(cx - fl, fy, cz, 8, fl * 2, metal, 'z', 12);
+  k.cyl(cx + fl, fy, cz, 8, fl * 2, metal, 'z', 12);
+  if (back) {
+    const bh = b.h - seatH;
+    for (const dx of [-1, 1]) k.cyl(cx + dx * leg * 0.72, b.y + seatH + bh / 2 - 20, cz + leg * 0.72, 9, bh + 40, metal, 'y', 12);
+    k.box(cx - r * 0.85, b.y + b.h - 160, cz + leg * 0.72 - 15, r * 1.7, 150, 30, seat, 12);
+  }
+}
+
 /**
  * The 3D object for an appliance inside a box (x / y / z corner in mm, front
  * facing +z), in the finish chosen for it (look id or "#rrggbb|finish").
@@ -547,7 +575,8 @@ export function applianceObject(a: Appliance, b: Box3, look?: string | null): TH
         k.box(b.x, b.y + 40, b.z, b.w, b.h - 40, panelD, flat('#1a1b1e', 0.4, 0.5), 4);
         k.box(b.x + 10, b.y + 50, b.z + panelD, b.w - 20, b.h - 60, 1.5, glassBlack(), 0, false);
         for (const fx of [b.x + b.w * 0.18, b.x + b.w * 0.82 - 60]) k.box(fx, b.y, b.z - 40, 60, 40, panelD + 80, flat('#1a1b1e', 0.4, 0.5), 6);
-      } else if (/bin/i.test(a.variant)) bin(k, l, b);
+      } else if (/stool/i.test(a.variant)) stool(k, a, l, b);
+      else if (/bin/i.test(a.variant)) bin(k, l, b);
       else k.box(b.x, b.y, b.z, b.w, b.h, b.d, lookMaterial(l), 6);
   }
   return k.g;

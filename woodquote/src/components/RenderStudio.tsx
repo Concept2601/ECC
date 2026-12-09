@@ -6,6 +6,7 @@ import { addRender, blobFromCanvas, fileName, listRenders, saveToDevice, shareMe
 import { useSaves } from '../app/savepoints';
 import { DEFAULT_LOOK, LOOKS, Studio, type Background, type FloorKind, type Look } from '../render/studio';
 import { useStudio } from '../render/studioState';
+import { liteGraphics } from '../render/device';
 import { renderVideo, type VideoPath } from '../render/video';
 
 const SIZES: { id: string; label: string; w: number; h: number }[] = [
@@ -29,6 +30,10 @@ function Slider({ label, value, min, max, step, onChange, fmt }: { label: string
   );
 }
 
+/** lite 3D (2–3 GB tablets): HD and Full HD pictures only, HD video, no path tracing */
+const lite = () => liteGraphics();
+const sizesFor = () => (lite() ? SIZES.filter((z) => z.w <= 1920) : SIZES);
+
 const lowPower = () => /Android|iPhone|iPad/i.test(navigator.userAgent) && ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4) < 8;
 
 export default function RenderStudio() {
@@ -38,12 +43,12 @@ export default function RenderStudio() {
   const [look, setLook] = useState<Look>({ ...DEFAULT_LOOK, lightsOn: scene.night, ...(scene.night ? LOOKS.find((l) => l.id === 'night')!.look : {}) });
   const [preset, setPreset] = useState(scene.night ? 'night' : 'daylight');
   const [tab, setTab] = useState<'image' | 'video'>('image');
-  const [size, setSize] = useState(lowPower() ? 'fhd' : 'qhd');
+  const [size, setSize] = useState(lite() ? 'hd' : lowPower() ? 'fhd' : 'qhd');
   const [mode, setMode] = useState<'studio' | 'photoreal'>('studio');
   const [samples, setSamples] = useState(lowPower() ? 96 : 256);
   const [path, setPath] = useState<VideoPath>('turntable');
   const [seconds, setSeconds] = useState(10);
-  const [vsize, setVsize] = useState(lowPower() ? 'hd' : 'fhd');
+  const [vsize, setVsize] = useState(lowPower() || lite() ? 'hd' : 'fhd');
   const [captures, setCaptures] = useState<RenderRecord[]>([]);
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState<{ what: string; p: number } | null>(null);
@@ -320,7 +325,7 @@ export default function RenderStudio() {
           <section className="space-y-2 border-t border-white/5 pt-3">
             <span className={field}>Output</span>
             <select className="input border-white/10 bg-white/5 py-1.5 text-sm text-stone-200" value={size} onChange={(e) => setSize(e.target.value)}>
-              {SIZES.map((z) => (
+              {sizesFor().map((z) => (
                 <option key={z.id} value={z.id}>
                   {z.label}
                 </option>
@@ -333,7 +338,7 @@ export default function RenderStudio() {
                   ['photoreal', 'Photoreal', 'Path traced · true reflections'],
                 ] as const
               ).map(([id, label, hint]) => (
-                <button key={id} className={`rounded-lg px-2 py-1.5 text-left ${mode === id ? 'bg-white/10 text-white' : 'text-stone-400'}`} onClick={() => setMode(id)}>
+                <button key={id} disabled={id === 'photoreal' && lite()} title={id === 'photoreal' && lite() ? 'Photoreal needs more memory than this device has (Settings › 3D quality)' : undefined} className={`rounded-lg px-2 py-1.5 text-left disabled:opacity-40 ${mode === id ? 'bg-white/10 text-white' : 'text-stone-400'}`} onClick={() => setMode(id)}>
                   <div className="text-sm font-semibold">{label}</div>
                   <div className="text-[10px] leading-tight opacity-70">{hint}</div>
                 </button>
@@ -355,7 +360,7 @@ export default function RenderStudio() {
             {path === 'views' && <p className="text-xs text-stone-400">{views.length < 2 ? 'Capture two or more views (camera button), then tick them above in the order to visit them.' : `${views.length} views in order.`}</p>}
             <Slider label="Length" value={seconds} min={4} max={60} step={1} fmt={(v) => `${v} s`} onChange={setSeconds} />
             <select className="input border-white/10 bg-white/5 py-1.5 text-sm text-stone-200" value={vsize} onChange={(e) => setVsize(e.target.value)}>
-              {SIZES.filter((z) => z.w * z.h <= 3840 * 2160).map((z) => (
+              {sizesFor().filter((z) => z.w * z.h <= (lite() ? 1280 * 720 : 3840 * 2160)).map((z) => (
                 <option key={z.id} value={z.id}>
                   {z.label}
                 </option>

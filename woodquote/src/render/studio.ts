@@ -8,6 +8,7 @@
 //    shadows and light spilling between cabinets. It builds up sample by
 //    sample, so more samples = cleaner picture.
 import * as THREE from 'three';
+import { liteGraphics } from './device';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -149,26 +150,31 @@ export class Studio {
   private center = new THREE.Vector3();
   private radius = 1000;
   private gradient: THREE.Texture | null = null;
+  /** low-memory device: lighter shadows and resolution */
+  lite = false;
 
   constructor(host: HTMLElement, src: StudioScene) {
     this.src = src;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true, powerPreference: 'high-performance' });
+    const lite = liteGraphics();
+    this.lite = lite;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !lite, preserveDrawingBuffer: true, alpha: true, powerPreference: lite ? 'low-power' : 'high-performance' });
     this.renderer.debug.checkShaderErrors = false;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // lite 3D (2–3 GB tablets): screen-size preview, small hard shadows, no reflection map
+    this.renderer.setPixelRatio(lite ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.renderer.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.VSMShadowMap;
     host.appendChild(this.renderer.domElement);
     Object.assign(this.renderer.domElement.style, { width: '100%', height: '100%', display: 'block', touchAction: 'none' });
 
     const pm = new THREE.PMREMGenerator(this.renderer);
-    this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.env = pm.fromScene(new RoomEnvironment(), lite ? 0.08 : 0.04).texture;
     pm.dispose();
     this.scene.environment = this.env;
 
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.set(lite ? 1024 : 4096, lite ? 1024 : 4096);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 1.5;
     this.scene.add(this.sun, this.sun.target, this.hemi, this.fill);
@@ -310,10 +316,11 @@ export class Studio {
     composer.setPixelRatio(1);
     composer.setSize(w, h);
     const ssaa = new SSAARenderPass(this.scene, this.camera, this.scene.background instanceof THREE.Color ? this.scene.background.getHex() : 0xffffff, this.look.background === 'transparent' ? 0 : 1);
-    ssaa.sampleLevel = samples; // 2^samples jittered renders
+    ssaa.sampleLevel = this.lite ? Math.min(samples, 1) : samples; // 2^samples jittered renders
     ssaa.unbiased = true;
     composer.addPass(ssaa);
-    if (this.look.occlusion > 0) {
+    // ambient occlusion needs several full-size buffers: left out on low-memory devices
+    if (this.look.occlusion > 0 && !this.lite) {
       const ao = new GTAOPass(this.scene, this.camera, w, h);
       ao.blendIntensity = this.look.occlusion;
       ao.updateGtaoMaterial({ radius: Math.max(40, this.radius * 0.06), distanceExponent: 1.5, thickness: 2, scale: 1 });

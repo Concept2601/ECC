@@ -29,4 +29,20 @@ describe('floating corner wall cupboards', () => {
     expect(m.base).toBeNull();
     expect(m.wall?.corner?.widthB).toBe(700);
   });
+  it('keeps glass doors on a corner wall cupboard through recalculation', () => {
+    const run = createRun('L');
+    syncRun(run, cat);
+    const m = cornerModule(run, 'right')!;
+    m.wall!.corner!.doorMaterial = 'glass';
+    syncRun(run, cat);
+    syncRun(run, cat);
+    expect(m.wall!.corner!.doorMaterial).toBe('glass');
+    const rb = buildRun(run, cat, pr);
+    const wall = rb.pieces.find((p) => p.module === m && p.role === 'wall')!;
+    expect(wall.build.parts.some((p) => p.kind === 'glass')).toBe(true);
+    // floating corner (no base below) keeps it too
+    dropCornerBase(m, run);
+    syncRun(run, cat);
+    expect(m.wall!.corner!.doorMaterial).toBe('glass');
+  });
 });

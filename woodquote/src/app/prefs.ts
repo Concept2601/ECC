@@ -23,12 +23,15 @@ export interface Prefs {
   showLauncher: boolean;
   /** 3D view lighting: brightness (exposure), reflections (environment) and sun strength, 1 = standard */
   viewLight?: { exposure: number; reflections: number; sun: number };
+  /** 3D decor: clothes, pots, dishes and plates in the view and renders (off by default) */
+  viewDecor?: boolean;
 }
 
 export const VIEW_LIGHT_DEFAULT = { exposure: 1, reflections: 1, sun: 1 };
 
-export type RenderQuality = 'saver' | 'balanced' | 'high' | 'max';
+export type RenderQuality = 'lite' | 'saver' | 'balanced' | 'high' | 'max';
 export const RENDER_QUALITY: Record<RenderQuality, { label: string; note: string; pixelRatio: number; antialias: boolean; shadows: number; gpu: 'low-power' | 'default' | 'high-performance' }> = {
+  lite: { label: 'Low-memory tablet / phone (2–3 GB)', note: 'Simplest 3D — no shadows or reflections, lower resolution, one 3D view at a time. For tablets like the Galaxy Tab A', pixelRatio: 1, antialias: false, shadows: 0, gpu: 'low-power' },
   saver: { label: 'Phone / battery saver', note: 'Lighter 3D, no shadows — recommended for Android phones', pixelRatio: 1, antialias: false, shadows: 0, gpu: 'low-power' },
   balanced: { label: 'Balanced', note: 'Good looks, smooth on newer phones and most laptops', pixelRatio: 1.5, antialias: true, shadows: 1024, gpu: 'default' },
   high: { label: 'High', note: 'Full screen resolution, uses the main graphics card', pixelRatio: 2, antialias: true, shadows: 2048, gpu: 'high-performance' },
@@ -37,12 +40,22 @@ export const RENDER_QUALITY: Record<RenderQuality, { label: string; note: string
 
 export const AUTOSAVE_CHOICES = [0, 1, 2, 5, 10, 15, 30];
 
+/** 3 GB or less on a phone / tablet (same rule as render/device.ts, kept here to avoid an import loop). */
+function smallMemory() {
+  if (typeof navigator === 'undefined') return false;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (mem != null) return mem <= (mobile ? 3 : 2);
+  return mobile && /Android/i.test(navigator.userAgent) && (navigator.hardwareConcurrency ?? 8) <= 4;
+}
+
 /** Phones get the light setting (heavy 3D made some Android phones close the app). */
 function defaultQuality(): RenderQuality {
   if (typeof window === 'undefined') return 'balanced';
   // Windows laptops: balanced keeps editing smooth; pick High in Settings for a dedicated graphics card
   if (window.woodquoteDesktop) return 'balanced';
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  if (smallMemory()) return 'lite';
   if (/Android|iPhone|iPad/i.test(navigator.userAgent)) return mem >= 8 ? 'balanced' : 'saver';
   return window.innerWidth >= 1024 ? 'high' : 'balanced';
 }
@@ -73,11 +86,13 @@ export const usePrefs = create<Prefs & { set: (p: Partial<Prefs>) => void }>()(
       name: 'woodquote-prefs',
       storage: safeStorage,
       partialize: ({ set: _s, ...rest }) => rest,
-      version: 2,
+      version: 3,
       // 3.1.4: the desktop app used to start on High, which made some Windows laptops stutter
       migrate: (old, v) => {
         const p = old as Prefs;
         if (v < 2 && typeof window !== 'undefined' && window.woodquoteDesktop && p.renderQuality === 'high') p.renderQuality = 'balanced';
+        // 3.2.6: 2–3 GB tablets (Galaxy Tab A) could not show renders: move them to the lite 3D once
+        if (v < 3 && smallMemory()) p.renderQuality = 'lite';
         return p;
       },
     },

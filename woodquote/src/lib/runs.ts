@@ -14,14 +14,17 @@ export const LEG_LABELS = ['Back wall', 'Right wall', 'Left wall'];
 /* ----------------------------------------------------------- templates */
 
 export type BaseTemplate = 'doors' | 'door' | 'drawers' | 'sink' | 'hob' | 'dishwasher' | 'bin' | 'spice' | 'cornerSquare' | 'cornerL' | 'cornerDiag' | 'cornerBlind' | 'corner' | 'open';
-export type WallTemplate = 'none' | 'doors' | 'door' | 'glass' | 'flap' | 'open' | 'hood';
+export type WallTemplate = 'none' | 'doors' | 'door' | 'glass' | 'flap' | 'open' | 'hood' | 'hoodcab';
+
+/** Space left under a wall cabinet raised over a hood (the cabinet gets shorter, its top stays in line). */
+export const HOOD_RAISE = 350;
 export type TallTemplate = 'pantry' | 'ovenTower' | 'fridge' | 'broom';
 export type GapTemplate = 'fridge' | 'stove' | 'dishwasher' | 'empty';
 
 export const BASE_TEMPLATES: Record<BaseTemplate, string> = {
   doors: 'Double door', door: 'Single door', drawers: 'Drawer pack', sink: 'Sink unit', hob: 'Hob + oven', dishwasher: 'Dishwasher (integrated)', bin: 'Bin pull-out', spice: 'Spice pull-out', cornerSquare: 'Corner cupboard – square, one solid top (both walls)', cornerL: 'Corner cupboard – L, two-piece panels (both walls)', cornerDiag: 'Corner cupboard – diagonal (both walls)', cornerBlind: 'Blind corner – reach-in door, worktop joined round the corner', corner: 'Blind corner cabinet with magic corner pull-out', open: 'Open shelves',
 };
-export const WALL_TEMPLATES: Record<WallTemplate, string> = { none: 'Nothing above', doors: 'Double door', door: 'Single door', glass: 'Glass doors', flap: 'Lift-up flap', open: 'Open shelf', hood: 'Chimney hood' };
+export const WALL_TEMPLATES: Record<WallTemplate, string> = { none: 'Nothing above', doors: 'Double door', door: 'Single door', glass: 'Glass doors', flap: 'Lift-up flap', open: 'Open shelf', hood: 'Chimney hood', hoodcab: 'Hood with a raised cabinet above' };
 export const TALL_TEMPLATES: Record<TallTemplate, string> = { pantry: 'Pantry pull-out', ovenTower: 'Oven + microwave tower', fridge: 'Integrated fridge housing', broom: 'Broom cupboard' };
 export const GAP_TEMPLATES: Record<GapTemplate, string> = { fridge: 'Free-standing fridge', stove: 'Free-standing stove', dishwasher: 'Free-standing dishwasher', empty: 'Empty space' };
 
@@ -86,6 +89,12 @@ function makeWall(tpl: WallTemplate, width: number, run: Run): Unit | null {
   const u = baseUnit('kitchen_wall', { name: `Wall – ${WALL_TEMPLATES[tpl]}`, width, mount: 'wall', installType: run.installType, overhang: { front: 0, back: 0, left: 0, right: 0 } });
   u.lights = [{ id: uid('lt'), accessoryId: 'lt-profile', location: 'underCabinet', temperature: 3000, color: '#ffffff', bays: [], sensorId: 'lt-sensor-wave' }];
   switch (tpl) {
+    case 'hoodcab':
+      // short cabinet over the hood: lift-up flap, one shelf, no lights under it (the hood has its own)
+      u.name = 'Wall – raised over the hood';
+      u.lights = [];
+      u.bays = [bay(1, [sec({ front: 'door', opening: 'up', shelves: 1 })])];
+      break;
     case 'doors':
       u.bays = [bay(1, [sec({ front: 'door', opening: 'pair', shelves: 2 })])];
       break;
@@ -125,7 +134,7 @@ function makeTall(tpl: TallTemplate, width: number, run: Run): Unit {
 }
 
 export function baseModule(tpl: BaseTemplate, run: Run, wallTpl: WallTemplate = 'doors', width = DEFAULT_WIDTH[tpl]): RunModule {
-  return { id: uid('m'), kind: 'base', width, base: makeBase(tpl, width, run), wall: makeWall(wallTpl, width, run), hoodId: wallTpl === 'hood' ? 'ap-hood-chimney' : null, gapApplianceId: null, gapLabel: '', cornerB: isCornerTpl(tpl) ? (tpl === 'cornerBlind' ? run.baseDepth : width) : null };
+  return { id: uid('m'), kind: 'base', width, base: makeBase(tpl, width, run), wall: makeWall(wallTpl, width, run), hoodId: wallTpl === 'hood' || wallTpl === 'hoodcab' ? 'ap-hood-chimney' : null, gapApplianceId: null, gapLabel: '', cornerB: isCornerTpl(tpl) ? (tpl === 'cornerBlind' ? run.baseDepth : width) : null };
 }
 export function tallModule(tpl: TallTemplate, run: Run, width = 600): RunModule {
   return { id: uid('m'), kind: 'tall', width, base: makeTall(tpl, width, run), wall: null, hoodId: null, gapApplianceId: null, gapLabel: '' };
@@ -227,7 +236,7 @@ export const legRemaining = (run: Run, leg: number): number | null => {
 
 export function setWallTemplate(m: RunModule, tpl: WallTemplate, run: Run) {
   m.wall = makeWall(tpl, m.width, run);
-  m.hoodId = tpl === 'hood' ? 'ap-hood-chimney' : null;
+  m.hoodId = tpl === 'hood' || tpl === 'hoodcab' ? (m.hoodId ?? 'ap-hood-chimney') : null;
 }
 
 export function createRun(shape: RunShape): Run {
@@ -249,7 +258,7 @@ export function createRun(shape: RunShape): Run {
     installType: 'builtIn',
     notes: '',
   };
-  run.legs[0] = [tallModule('fridge', run), baseModule('drawers', run), baseModule('hob', run, 'hood'), baseModule('doors', run), baseModule('sink', run, 'glass'), baseModule('dishwasher', run)];
+  run.legs[0] = [tallModule('fridge', run), baseModule('drawers', run), baseModule('hob', run, 'hoodcab'), baseModule('doors', run), baseModule('sink', run, 'glass'), baseModule('dishwasher', run)];
   if (shape !== 'straight') {
     // L / U: start light — one 1 m cabinet on each wall plus the corner cupboard(s); add more as you measure
     const one = () => baseModule('doors', run, 'doors', 1000);
@@ -285,7 +294,7 @@ export function dropCornerBase(m: RunModule, run: Run) {
     m.wall.name = 'Wall – corner cupboard';
   }
   m.wall.type = 'corner_wall';
-  m.wall.corner = { widthB: m.cornerB || c.widthB, style: c.style === 'blind' ? 'L' : c.style, hand: c.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false };
+  m.wall.corner = { ...m.wall.corner, widthB: m.cornerB || c.widthB, style: m.wall.corner?.style ?? (c.style === 'blind' ? 'L' : c.style), hand: c.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false };
   m.base = null;
   m.kind = 'gap';
   m.hoodId = null;
@@ -422,7 +431,13 @@ export function syncRun(run: Run, cat?: Catalog) {
         m.base.type = 'corner_base';
       }
       if (m.wall) {
-        if (corner) m.wall.corner = { widthB: corner.widthB, style: m.wall.corner?.style ?? corner.style, hand: corner.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false };
+        if (corner) {
+          // keep the wall cupboard's own door choice (glass, frameless, open, door counts); a glass wall design starts glass
+          const glassy = !m.wall.corner && leafSections(m.wall).some((x) => x.doorMaterial === 'glass');
+          const openy = !m.wall.corner && leafSections(m.wall).every((x) => x.front === 'open');
+          m.wall.corner = { ...m.wall.corner, widthB: corner.widthB, style: m.wall.corner?.style ?? (corner.style === 'blind' ? 'L' : corner.style), hand: corner.hand, shelves: m.wall.corner?.shelves ?? 2, carousel: false, doorMaterial: m.wall.corner?.doorMaterial ?? (glassy ? 'glass' : undefined), open: m.wall.corner?.open ?? (openy || undefined) };
+          m.wall.type = 'corner_wall';
+        }
         else if (m.wall.corner && !floating) m.wall.corner = null;
         const w = m.wall;
         w.width = m.width;
@@ -430,6 +445,14 @@ export function syncRun(run: Run, cat?: Catalog) {
         w.height = m.wallHeight || run.wallHeight;
         w.mount = 'wall';
         w.mountHeight = m.wallBottom ?? run.wallBottom;
+        // over a hood the cabinet is raised: shorter, with its top in line with the others
+        if (m.hoodId && !w.corner) {
+          const raise = Math.min(HOOD_RAISE, w.height - 250);
+          if (raise > 0) {
+            w.height -= raise;
+            w.mountHeight += raise;
+          }
+        }
         w.base = 'none';
         w.installType = run.installType;
         w.countertopId = null;
@@ -547,8 +570,11 @@ export function buildRun(run: Run, cat: Catalog, pricing: PricingSettings): RunB
         const a = cat.appliances.find((x) => x.id === m.hoodId);
         if (a) {
           applCount.set(a.id, (applCount.get(a.id) ?? 0) + 1);
-          const y = (m.wallBottom ?? run.wallBottom) + (m.wall ? 0 : (m.wallHeight || run.wallHeight) - a.height);
-          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: Math.max(run.counterHeight + 550, y), z: 0, w: Math.min(a.width, m.width), h: a.height, d: a.depth }, kind: 'appliance', applianceId: a.id, color: run.applianceColor || null });
+          const bottom = m.wallBottom ?? run.wallBottom;
+          const y = bottom + (m.wall ? 0 : (m.wallHeight || run.wallHeight) - a.height);
+          // under a raised cabinet the hood fills the space below it (canopy and a short flue cover)
+          const h = m.wall && !m.wall.corner ? Math.max(120, m.wall.mountHeight - Math.max(run.counterHeight + 550, y)) : a.height;
+          extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: Math.max(run.counterHeight + 550, y), z: 0, w: Math.min(a.width, m.width), h, d: a.depth }, kind: 'appliance', applianceId: a.id, color: run.applianceColor || null });
         }
       }
       // panels above wall / tall units up to the ceiling

@@ -70,6 +70,32 @@ function LegStrip({ run, leg, catalog, selected, onSelect }: { run: Run; leg: nu
   );
 }
 
+function CornerWallDoors({ m, up }: { m: RunModule; up: (fn: (w: NonNullable<RunModule['wall']>) => void) => void }) {
+  const c = m.wall?.corner;
+  if (!c) return null;
+  return (
+    <Field label="Corner wall cupboard doors">
+      <select
+        className="input"
+        value={c.open ? 'open' : (c.doorMaterial ?? 'wood')}
+        onChange={(e) =>
+          up((w) => {
+            if (!w.corner) return;
+            const v = e.target.value;
+            w.corner.open = v === 'open';
+            if (v !== 'open') w.corner.doorMaterial = v as 'wood' | 'glass' | 'frameless';
+          })
+        }
+      >
+        <option value="wood">Board doors (fronts material)</option>
+        <option value="glass">Glass in aluminium frame</option>
+        <option value="frameless">Frameless glass</option>
+        <option value="open">No doors (open shelves)</option>
+      </select>
+    </Field>
+  );
+}
+
 const modName = (m: RunModule) => (m.kind === 'gap' || m.kind === 'filler' ? m.gapLabel || (m.kind === 'filler' ? 'Filler' : 'Gap') : (m.base?.name ?? '').replace(/^(Base|Tall) – /, ''));
 
 /** Insert a cabinet, space or filler of any size at any position along a wall. */
@@ -534,6 +560,9 @@ export default function RunDesigner() {
                           </select>
                         </Field>
                         <p className="col-span-2 text-xs text-stone-600">Width above is Width A along this wall. The cupboard above becomes a matching corner wall cupboard.</p>
+                        <div className="col-span-2">
+                          <CornerWallDoors m={sel.m} up={(fn) => up((r) => { const w = findMod(r, sel.m.id)!.m.wall; if (w) fn(w); })} />
+                        </div>
                         <button className="btn-secondary col-span-2 text-xs" onClick={() => up((r) => dropCornerBase(findMod(r, sel.m.id)!.m, r))}>
                           No base cabinet – corner wall cupboard only
                         </button>
@@ -552,6 +581,9 @@ export default function RunDesigner() {
                             <option value="diagonal">Diagonal</option>
                           </select>
                         </Field>
+                        <div className="col-span-2">
+                          <CornerWallDoors m={sel.m} up={(fn) => up((r) => { const w = findMod(r, sel.m.id)!.m.wall; if (w) fn(w); })} />
+                        </div>
                         <button className="btn-secondary col-span-2 text-xs" onClick={() => up((r) => addCornerBase(findMod(r, sel.m.id)!.m, r))}>
                           <Plus size={14} /> Add a corner base cabinet underneath
                         </button>
@@ -570,7 +602,7 @@ export default function RunDesigner() {
                           </select>
                         </Field>
                         <Field label="Above (wall mounted)">
-                          <select className="input" value={sel.m.hoodId && !sel.m.wall ? 'hood' : sel.m.wall ? '' : 'none'} onChange={(e) => e.target.value && up((r) => setWallTemplate(findMod(r, sel.m.id)!.m, e.target.value as WallTemplate, r))}>
+                          <select className="input" value={sel.m.hoodId && !sel.m.wall ? 'hood' : sel.m.wall ? (sel.m.hoodId ? 'hoodcab' : '') : 'none'} onChange={(e) => e.target.value && up((r) => setWallTemplate(findMod(r, sel.m.id)!.m, e.target.value as WallTemplate, r))}>
                             <option value="">{sel.m.wall ? `Current: ${sel.m.wall.name.replace('Wall – ', '')}` : 'Choose…'}</option>
                             {(Object.keys(WALL_TEMPLATES) as WallTemplate[]).map((k) => (
                               <option key={k} value={k}>

@@ -2,7 +2,7 @@
 // the real thing into the middle of the room (a priced item, or an opening in
 // the wall) ready to drag into place.
 import { useState } from 'react';
-import { applianceGroup, assemblyBounds, islandGroup, newAssembly, rowGroup, slatGroup, wallPanelGroup, counterGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
+import { applianceGroup, assemblyBounds, islandGroup, newAssembly, rowGroup, slatGroup, tvMarbleGroup, wallPanelGroup, counterGroup, syncAssembly, type IslandSides, type RowPreset } from '../lib/assembly';
 import { unitExtents } from '../lib/generate';
 import { createUnit } from '../lib/presets';
 import { footprints, newOpening, roomExtents, wallName } from '../lib/room';
@@ -81,7 +81,7 @@ export default function RoomPalette({ quote, room, catalog, items, up, onAdded }
     up((q) => q.runs.push(r));
     onAdded(r.id);
   };
-  const addRow = (p: RowPreset) => addGroup(rowGroup(p, 2400, p === 'tv' ? 2200 : 2400));
+  const addRow = (p: RowPreset) => addGroup(rowGroup(p, 2400, p === 'tv' || p === 'tv_marble' ? 2200 : 2400, catalog));
   const island = (sides: IslandSides) => addGroup(islandGroup({ width: 2400, depth: sides === 1 ? 900 : 1000, height: 900, sides, countertopId: catalog.countertops[0]?.id ?? null, seatingOverhang: 300 }));
 
   const groups: { title: string; entries: Entry[] }[] = [
@@ -138,6 +138,8 @@ export default function RoomPalette({ quote, room, catalog, items, up, onAdded }
         { label: 'BIC wall (row)', act: () => addRow('bic') },
         { label: 'Wardrobe wall (row)', act: () => addRow('wardrobe') },
         { label: 'TV wall unit (row)', act: () => addRow('tv') },
+        { label: 'TV wall unit – marble wall', hint: 'marble behind the TV, displays either side', act: () => addRow('tv_marble') },
+        { label: 'TV stand with marble wall', hint: 'marble cladding on the TV wall, floor up', act: () => addGroup(tvMarbleGroup(catalog, 1800, 2400)) },
         { label: 'Wall slats', hint: 'fixed onto the wall with silicone and anchors', act: () => addGroup(slatGroup(1800, 2400)) },
         { label: 'Wall panel / backsplash', hint: 'stone, tiles or a board, e.g. behind a TV', act: () => addGroup(wallPanelGroup(catalog, 1800, 1200, 600)) },
         { label: 'Counter without cabinets', hint: 'on the wall, cladded, or stone ends to the floor', act: () => addGroup(counterGroup(catalog)) },

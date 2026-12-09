@@ -11,37 +11,27 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
-    version: '3.2.9',
+    version: '3.2.8',
     date: '2026-12-09',
-    title: "Pull-down shelf on gas struts, appliances and pull-outs open with the doors, L- and U-shape BICs and wardrobes",
+    title: "Bin pull-outs, pull-down shelf on gas struts, hanger pull-out, Hobbs warming drawer, open appliances, L- and U-shape BICs and wardrobes",
     added: [
+      "Single bin pull-out 35 L with a lid that lifts as it opens (300 mm cabinets and up)",
+      "Recycling bin pull-out with 3 colour-coded sorting bins (600 mm cabinets and up)",
+      "Hanger pull-out: a telescopic rail under a wardrobe shelf that slides out towards you, shown with clothes on it",
+      "Hobbs glass warming drawer 60 cm (595 \u00d7 140 mm): black glass front, handle-less, touch controls; fits under an oven in a tall housing",
       "BIC \u2013 L-shape and BIC \u2013 U-shape (BICs / dressers) and Wardrobe \u2013 L-shape and Wardrobe \u2013 U-shape: cabinets along two or three walls, in Add group \u203a Cabinet row and the room palette, with the back wall and side wall lengths",
       "In L- and U-shapes there is no corner cupboard between the rows: the back row runs into the corner and the side row stands in front of it. The cabinet behind is a blind corner \u2014 a blind panel behind the side row and a reach-in door beside it on 165\u00b0 wide-angle hinges",
       "New Open appliances switch in the 3D view, separate from Open doors: oven and dishwasher doors drop down (racks, baking tray, plates and cups inside), fridge doors swing open with shelves, food and door bins, the French-door freezer drawer pulls out, microwave and washer doors swing open, the chest freezer and top-loader lids lift, the cooker's storage drawer slides out and the warming drawer slides out with a glass dish in it",
       "Pull-outs come out with the doors: bin, bottle, pantry, vegetable and other pull-outs slide forward when doors are opened (Open doors switch); appliances only open with their own switch, so you can show open cabinets with closed appliances or the other way round",
     ],
     updated: [
+      "Bin pull-outs are drawn as moulded bins with rounded corners, rims, grips and lids instead of plain blocks",
       "Weight-spring pull-out is now what it really is: a pull-down shelf for wall cabinets \u2014 a two-tier frame on parallel swing arms with a gas strut on each side. Pulled down, it comes out and down in front of the cabinet; let go, the struts spring it back up into the cabinet \u2014 faster when light, slower when fully laden",
       "The pull-down shelf is weight-restricted: its load limit (12 kg) is on the catalogue item and in the quote's hardware line; it fits wall cabinets 450\u2013900 mm wide and warns if used in a base or tall cabinet or a compartment under 500 mm high",
-      "Libraries saved with 3.2.8 get the new name and size for the pull-down shelf automatically (your price is kept)",
+      "Libraries saved with the earlier 3.2.8 build get the new name and size for the pull-down shelf automatically (your price is kept)",
     ],
     fixed: [
       "Blind corner cupboards no longer warn about Width B when there is no worktop going round the corner",
-    ],
-  },
-  {
-    version: '3.2.8',
-    date: '2026-12-09',
-    title: "Two more bin pull-outs, weight-spring pull-out, hanger pull-out and the Hobbs glass warming drawer",
-    added: [
-      "Single bin pull-out 35 L with a lid that lifts as it opens (300 mm cabinets and up)",
-      "Recycling bin pull-out with 3 colour-coded sorting bins (600 mm cabinets and up)",
-      "Weight-spring pull-out: spring-balanced, soft-close, two wire baskets, for 150\u2013300 mm cabinets",
-      "Hanger pull-out: a telescopic rail under a wardrobe shelf that slides out towards you, shown with clothes on it",
-      "Hobbs glass warming drawer 60 cm (595 \u00d7 140 mm): black glass front, handle-less, touch controls; fits under an oven in a tall housing",
-    ],
-    updated: [
-      "Bin pull-outs are drawn as moulded bins with rounded corners, rims, grips and lids instead of plain blocks",
     ],
   },
   {

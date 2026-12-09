@@ -207,6 +207,16 @@ function hangerGeos(w: number) {
   return { bar, hook };
 }
 
+/** One garment on a wooden hanger, hook top at (0, 0, 0), spread across z. */
+export function hangingGarment(kind: Garment, wide: number, long: number, color: string): THREE.Group {
+  const piece = new THREE.Group();
+  const { bar, hook } = hangerGeos(wide - 30);
+  mesh(piece, hook, steel(), 0, -18, 0, false);
+  mesh(piece, bar, mat('#9a7650', 0.55), 0, -18, 0);
+  mesh(piece, garmentGeo(kind, wide, long, kind === 'coat' ? 60 : 22), cloth(color), 0, -46, 0);
+  return piece;
+}
+
 /** Shirts, jackets, dresses and trousers on hangers along a hanging rail (rail box along x). */
 export function clothesOnRail(r: Box3, room = 1000): THREE.Group {
   const g = new THREE.Group();

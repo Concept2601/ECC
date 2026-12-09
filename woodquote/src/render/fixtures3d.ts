@@ -3,6 +3,8 @@
 // carousels, bottle racks and chrome hanging rails. All sizes come from the
 // item's box, so custom sizes keep the look.
 import * as THREE from 'three';
+import { hangingGarment } from './decor3d';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { sinkSpec, sinkZones, tapX } from '../lib/sinks';
 import type { Appliance, Box3, SinkSpec } from '../lib/types';
 
@@ -183,11 +185,111 @@ function basket(g: THREE.Group, x: number, y: number, z: number, w: number, h: n
   }
 }
 
+const binMats = new Map<string, THREE.Material>();
+const binMat = (c: string) => {
+  let m = binMats.get(c);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 });
+    m.userData.shared = true;
+    binMats.set(c, m);
+  }
+  return m;
+};
+
+/** A moulded bin: rounded, a little narrower at the bottom, with a rolled rim, a grip in the front and an optional lid. */
+function moulded(g: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, c: string, lid: string | null) {
+  const geo = new RoundedBoxGeometry(w, h, d, 4, Math.min(28, w * 0.12, d * 0.12));
+  // taper: pull the bottom in by 6 %
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = 1 - 0.06 * (0.5 - pos.getY(i) / h);
+    pos.setX(i, pos.getX(i) * t);
+    pos.setZ(i, pos.getZ(i) * t);
+  }
+  geo.computeVertexNormals();
+  const body = new THREE.Mesh(geo, binMat(c));
+  body.position.set(x + w / 2, y + h / 2, z + d / 2);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+  // rolled rim
+  const rim = new THREE.Mesh(new RoundedBoxGeometry(w + 8, 12, d + 8, 2, 6), binMat(c));
+  rim.position.set(x + w / 2, y + h - 4, z + d / 2);
+  g.add(rim);
+  // hand grip moulded into the front
+  const grip = new THREE.Mesh(new RoundedBoxGeometry(Math.min(110, w * 0.45), 22, 14, 2, 6), binMat('#1f2328'));
+  grip.position.set(x + w / 2, y + h - 40, z + d + 1);
+  g.add(grip);
+  if (lid) {
+    const l = new THREE.Mesh(new RoundedBoxGeometry(w + 12, 18, d + 12, 3, 8), binMat(lid));
+    l.position.set(x + w / 2, y + h + 9, z + d / 2);
+    l.castShadow = true;
+    g.add(l);
+    const knob = new THREE.Mesh(new RoundedBoxGeometry(70, 10, 24, 2, 4), binMat('#1f2328'));
+    knob.position.set(x + w / 2, y + h + 22, z + d * 0.75);
+    g.add(knob);
+  }
+}
+
 /** Pull-outs and organisers, by catalogue id (falls back to wire baskets). */
 export function insertObject(id: string, name: string, b: Box3): THREE.Group {
   const g = new THREE.Group();
   const key = `${id} ${name}`.toLowerCase();
-  if (/bin|trash/.test(key)) {
+  if (/in-bin-single|single bin/.test(key)) {
+    // one tall bin on a pull-out frame, its lid on a stay
+    basket(g, b.x, b.y, b.z, b.w, 50, b.d, 4);
+    const bw = Math.min(b.w - 20, 300);
+    const bh = Math.min(b.h - 60, 460);
+    const bx = b.x + (b.w - bw) / 2;
+    moulded(g, bx, b.y + 10, b.z + b.d * 0.12, bw, bh, b.d * 0.76, '#e7e7e4', '#9a9da2');
+  } else if (/in-bin-triple|recycling|3 sorting/.test(key)) {
+    // three sorting bins in different colours with handles
+    basket(g, b.x, b.y, b.z, b.w, 50, b.d, 4);
+    const cols = ['#4b5563', '#2563eb', '#16a34a'];
+    const bw = (b.w - 40) / 3;
+    const bh = Math.min(b.h - 50, 380);
+    cols.forEach((c, i) => {
+      const x = b.x + 10 + i * (bw + 10);
+      moulded(g, x, b.y + 10, b.z + b.d * 0.1, bw, bh, b.d * 0.8, c, null);
+    });
+  } else if (/in-spring|weight-spring/.test(key)) {
+    // narrow pull-out with two baskets; a coil spring on a gas strut balances the load
+    const n = 2;
+    for (let k = 0; k < n; k++) basket(g, b.x + 8, b.y + 30 + (k * (b.h - 60)) / n, b.z + 10, b.w - 16, Math.min(130, (b.h / n) * 0.5), b.d - 20, 2.5);
+    rod(g, V(b.x + 4, b.y, b.z + b.d - 6), V(b.x + 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
+    rod(g, V(b.x + b.w - 4, b.y, b.z + b.d - 6), V(b.x + b.w - 4, b.y + b.h, b.z + b.d - 6), 6, chrome);
+    // the spring: a helix beside the back post
+    const sx = b.x + b.w - 14;
+    const sz = b.z + 30;
+    const turns = 14;
+    const h0 = b.y + b.h * 0.15;
+    const h1 = b.y + b.h * 0.7;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= turns * 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      pts.push(V(sx + Math.cos(a) * 9, h0 + ((h1 - h0) * i) / (turns * 16), sz + Math.sin(a) * 9));
+    }
+    const spring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 1.8, 6, false), chrome);
+    g.add(spring);
+    rod(g, V(sx, b.y + 10, sz), V(sx, h0, sz), 5, steelDark);
+    rod(g, V(sx, h1, sz), V(sx, b.y + b.h - 10, sz), 4, steelDark);
+  } else if (/in-hanger|hanger pull/.test(key)) {
+    // telescopic rail under the top, running front to back, pulled half out with three hangers
+    const y = b.y + b.h - 30;
+    const cx = b.x + b.w / 2;
+    box(g, cx - 15, y + 10, b.z, 30, 18, b.d, steelDark);
+    box(g, cx - 10, y - 2, b.z + b.d * 0.3, 20, 12, b.d, steel);
+    const kinds = ['shirt', 'coat', 'shirt'] as const;
+    const cols = ['#2c4a7c', '#3b4656', '#f3f1ec'];
+    for (let k = 0; k < 3; k++) {
+      const z = b.z + b.d * 0.6 + k * 75;
+      const wide = Math.min(440, b.w - 40);
+      const gm = hangingGarment(kinds[k], wide, Math.min(k === 1 ? 950 : 720, b.h - 80), cols[k]);
+      gm.position.set(cx, y - 2, z);
+      gm.rotation.y = Math.PI / 2;
+      g.add(gm);
+    }
+  } else if (/bin|trash/.test(key)) {
     // pull-out frame with two bins
     basket(g, b.x, b.y, b.z, b.w, 60, b.d, 4);
     const bw = (b.w - 30) / 2;

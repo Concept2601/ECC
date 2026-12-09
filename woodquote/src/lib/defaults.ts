@@ -31,6 +31,7 @@ export const defaultAppliances = (): Appliance[] => [
   { id: 'ap-sink-double', category: 'sink', name: 'Stainless sink double bowl', variant: 'Double bowl', width: 1160, height: 200, depth: 500, price: 150, color: '#c9cdd2', placement: 'top' },
   { id: 'ap-sink-undermount', category: 'sink', name: 'Undermount sink', variant: 'Undermount', width: 600, height: 200, depth: 450, price: 160, color: '#b5b9be', placement: 'top' },
   { id: 'ap-oven-elec', category: 'oven', name: 'Built-in electric oven', variant: 'Electric', width: 595, height: 595, depth: 550, price: 420, color: '#18181b', placement: 'inbuilt' },
+  { id: 'ap-warm-hobbs', category: 'oven', name: 'Hobbs glass warming drawer 60 cm', variant: 'Warming drawer', width: 595, height: 140, depth: 550, price: 380, color: '#121214', placement: 'inbuilt' },
   { id: 'ap-oven-gas', category: 'oven', name: 'Built-in gas oven', variant: 'Gas', width: 595, height: 595, depth: 550, price: 450, color: '#18181b', placement: 'inbuilt' },
   { id: 'ap-mw-built', category: 'microwave', name: 'Built-in microwave', variant: 'Built-in', width: 595, height: 390, depth: 400, price: 260, color: '#18181b', placement: 'inbuilt' },
   { id: 'ap-mw-counter', category: 'microwave', name: 'Countertop microwave', variant: 'Countertop', width: 480, height: 280, depth: 360, price: 110, color: '#2a2a2e', placement: 'freestanding' },
@@ -78,7 +79,7 @@ export const defaultAppliances = (): Appliance[] => [
 ];
 
 /** Built-in library items added after 2.1, offered once to libraries saved by older versions. */
-export const DEFAULTS_ADDED_LATER = ['ap-stool-counter', 'ap-stool-bar', 'ap-stool-back', 'c-granite-white', 'c-granite-grey', 'c-granite-honed', 'c-marble-carrara', 'c-marble-nero', 'c-marble-emperador', 'c-quartz-calacatta', 'c-quartz-concrete', 'c-quartzite', 'c-sintered', 'c-terrazzo', 'ap-bar-46', 'ap-bar-90g', 'ap-bar-120g', 'ap-bar-120s', 'ap-bar-dual', 'fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
+export const DEFAULTS_ADDED_LATER = ['in-bin-single', 'in-bin-triple', 'in-spring', 'in-hanger', 'ap-warm-hobbs', 'ap-stool-counter', 'ap-stool-bar', 'ap-stool-back', 'c-granite-white', 'c-granite-grey', 'c-granite-honed', 'c-marble-carrara', 'c-marble-nero', 'c-marble-emperador', 'c-quartz-calacatta', 'c-quartz-concrete', 'c-quartzite', 'c-sintered', 'c-terrazzo', 'ap-bar-46', 'ap-bar-90g', 'ap-bar-120g', 'ap-bar-120s', 'ap-bar-dual', 'fx-counter-bracket', 'b-mel32-white', 'b-mdf32', 'b-chip32', 'b-cover5', 'c-caesarstone', 'c-slate', 'c-tile-subway', 'c-tile-mosaic', 'c-tile-porcelain', 'ap-tv-32', 'ap-tv-40', 'ap-tv-41', 'ap-tv-42', 'ap-tv-43', 'ap-tv-46', 'ap-tv-50', 'ap-tv-65', 'ap-tv-75', 'ap-tv-85', 'ap-tv-100', 'r-push', 'sv-notch-drawer', ...pgBisonFinishes().map((f) => f.id), 'rl-support', 'l-clip', 't-stopper', 't-guide', 'fx-buffer', 'fx-anchor', 'fx-silicone', 'ap-washer-top', 'ap-dryer', 'ap-freezer-chest', 'ap-bin-pedal', 'ap-bin-twin', 'ap-tv-55'];
 
 
 export const defaultCatalog = (): Catalog => ({
@@ -197,6 +198,10 @@ export const defaultCatalog = (): Catalog => ({
     acc({ id: 'in-carousel', category: 'insert', name: 'Corner carousel / lazy susan', size: '3/4 round', minWidth: 750, price: 85 }),
     acc({ id: 'in-magic', category: 'insert', name: 'Magic corner pull-out', size: 'blind corner', minWidth: 450, price: 160 }),
     acc({ id: 'in-cutlery', category: 'insert', name: 'Cutlery tray insert', size: 'cut to fit', minWidth: 300, price: 12 }),
+    acc({ id: 'in-bin-single', category: 'insert', name: 'Single bin pull-out 35 L (lid lifts as it opens)', size: '300mm', minWidth: 280, price: 48 }),
+    acc({ id: 'in-bin-triple', category: 'insert', name: 'Recycling bin pull-out (3 sorting bins)', size: '600mm', minWidth: 560, price: 95 }),
+    acc({ id: 'in-spring', category: 'insert', name: 'Weight-spring pull-out (spring-balanced, soft-close, 2 baskets)', size: '150–300mm', minWidth: 150, price: 120 }),
+    acc({ id: 'in-hanger', category: 'insert', name: 'Hanger pull-out (telescopic wardrobe rail)', size: '300–500mm deep', minWidth: 60, price: 28 }),
     acc({ id: 'in-bottle', category: 'insert', name: 'Bottle pull-out', size: '200mm', minWidth: 190, price: 34 }),
     // lighting
     acc({ id: 'lt-strip', category: 'lighting', lightKind: 'strip', name: 'LED strip', size: 'single colour, per metre', unit: 'm', price: 6 }),

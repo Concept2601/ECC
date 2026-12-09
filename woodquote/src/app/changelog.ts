@@ -11,6 +11,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '3.2.8',
+    date: '2026-12-09',
+    title: "Two more bin pull-outs, weight-spring pull-out, hanger pull-out and the Hobbs glass warming drawer",
+    added: [
+      "Single bin pull-out 35 L with a lid that lifts as it opens (300 mm cabinets and up)",
+      "Recycling bin pull-out with 3 colour-coded sorting bins (600 mm cabinets and up)",
+      "Weight-spring pull-out: spring-balanced, soft-close, two wire baskets, for 150\u2013300 mm cabinets",
+      "Hanger pull-out: a telescopic rail under a wardrobe shelf that slides out towards you, shown with clothes on it",
+      "Hobbs glass warming drawer 60 cm (595 \u00d7 140 mm): black glass front, handle-less, touch controls; fits under an oven in a tall housing",
+    ],
+    updated: [
+      "Bin pull-outs are drawn as moulded bins with rounded corners, rims, grips and lids instead of plain blocks",
+    ],
+  },
+  {
     version: '3.2.7',
     date: '2026-12-09',
     title: "Raised cabinet over the hood 50\u201385 mm, realistic 3D decor, fridges on the floor",

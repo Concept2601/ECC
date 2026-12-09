@@ -182,6 +182,20 @@ class Builder {
 
 /* ----------------------------------------------------------- appliances */
 
+/** Glass-fronted warming drawer (e.g. Hobbs): full black glass face, handle-less, a touch strip and the brand on the glass. */
+function warmingDrawer(k: Builder, a: Appliance, l: ApplianceLook, b: Box3) {
+  const front = b.z + b.d;
+  k.box(b.x + 6, b.y, b.z, b.w - 12, b.h - 4, b.d - 22, lookMaterial({ ...l, color: '#3a3b3e', metal: 0.6, roughness: 0.35 }), 2);
+  // the glass front, a little proud with a bevelled edge
+  k.box(b.x, b.y, front - 22, b.w, b.h, 20, glassBlack(), 3);
+  // recessed finger grip along the top edge
+  k.box(b.x + 8, b.y + b.h - 14, front - 30, b.w - 16, 10, 12, lookMaterial({ ...l, color: '#b8bcc2', metal: 0.9, roughness: 0.25 }), 2, false);
+  // touch strip: temperature dots and a display
+  k.display(b.x + b.w / 2 - 34, b.y + b.h * 0.42, front + 0.5, 68, 18, '#fca5a5');
+  for (let i = 0; i < 4; i++) k.box(b.x + b.w / 2 + 50 + i * 18, b.y + b.h * 0.48, front + 0.5, 8, 4, 0.5, glow(i < 2 ? '#f97316' : '#3f3f46'), 0, false);
+  if (/hobbs/i.test(a.name)) k.box(b.x + 26, b.y + b.h * 0.46, front + 0.5, 60, 6, 0.5, glow('#d4d4d8'), 0, false);
+}
+
 /** A countertop / built-in oven, microwave or warming drawer face. */
 function ovenFront(k: Builder, l: ApplianceLook, b: Box3, kind: 'oven' | 'microwave' | 'compact') {
   const front = b.z + b.d;
@@ -544,7 +558,8 @@ export function applianceObject(a: Appliance, b: Box3, look?: string | null): TH
       k.g.add(sinkObject(a, b));
       break;
     case 'oven':
-      ovenFront(k, l, b, b.h < 500 ? 'compact' : 'oven');
+      if (/warming/i.test(a.variant)) warmingDrawer(k, a, l, b);
+      else ovenFront(k, l, b, b.h < 500 ? 'compact' : 'oven');
       break;
     case 'microwave':
       if (a.placement === 'freestanding') {

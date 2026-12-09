@@ -95,6 +95,14 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
   const Dc = D - (sliding ? SLIDE_ZONE : hasOverlayFronts ? ft : 0); // carcass depth
   const cd = Dc - backT; // depth of panels in front of the back panel
   const carcassH = topY - baseH;
+  // fridge housing: an open bay with the fridge at the bottom stands on the floor, not on the plinth;
+  // the sides and back run to the floor and there is no bottom board or kick board under it
+  const fridgeFloor = !wall && baseH > 0 && u.bays.length > 0 && u.bays.every((b) => {
+    const s0 = b.sections[0];
+    return !!s0 && s0.front === 'appliance' && !s0.applianceDoor && appl(s0.applianceId)?.category === 'fridge';
+  });
+  const sideY = fridgeFloor ? 0 : baseH;
+  const sideH = fridgeFloor ? carcassH + baseH : carcassH;
 
   if (carcassH < 2 * t + 50) warnings.push('Unit is too short for its base / top settings.');
   if (cd < 100) warnings.push('Unit depth is very small — check the depth value.');
@@ -169,12 +177,14 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
 
   /* ------------------------------------------------------------ carcass */
   if (!u.noSides) {
-    addPart('Side panel', 'carcass', 'board', cm, carcassH, cd, t, carcassH, eCar, { x: 0, y: baseH, z: backT, w: t, h: carcassH, d: cd });
-    addPart('Side panel', 'carcass', 'board', cm, carcassH, cd, t, carcassH, eCar, { x: W - t, y: baseH, z: backT, w: t, h: carcassH, d: cd });
+    addPart('Side panel', 'carcass', 'board', cm, sideH, cd, t, sideH, eCar, { x: 0, y: sideY, z: backT, w: t, h: sideH, d: cd });
+    addPart('Side panel', 'carcass', 'board', cm, sideH, cd, t, sideH, eCar, { x: W - t, y: sideY, z: backT, w: t, h: sideH, d: cd });
   }
   const innerW = W - 2 * t;
   // without sides the base board runs the full width and its ends are edged
-  if (u.noSides) addPart('Base board', 'carcass', 'board', cm, W, cd, t, 2 * W + 2 * cd, eCar, { x: 0, y: baseH, z: backT, w: W, h: t, d: cd });
+  if (fridgeFloor) {
+    // no bottom: the fridge stands on the floor
+  } else if (u.noSides) addPart('Base board', 'carcass', 'board', cm, W, cd, t, 2 * W + 2 * cd, eCar, { x: 0, y: baseH, z: backT, w: W, h: t, d: cd });
   else addPart('Bottom', 'carcass', 'board', cm, innerW, cd, t, innerW, eCar, { x: t, y: baseH, z: backT, w: innerW, h: t, d: cd });
   joints += u.noSides ? 0 : 2;
   if (u.noTop) {
@@ -193,14 +203,14 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
     const short = Math.min(back.sheetLength, back.sheetWidth) - 2 * pricing.sheetTrim;
     const fits = (a: number, b: number) => (a <= long && b <= short) || (!back.grain && b <= long && a <= short);
     let pieces = 1;
-    while (pieces < 8 && !fits(carcassH, W / pieces)) pieces++;
+    while (pieces < 8 && !fits(sideH, W / pieces)) pieces++;
     const pw = W / pieces;
-    for (let k = 0; k < pieces; k++) addPart(pieces > 1 ? 'Back panel (strip)' : 'Back panel', 'back', 'board', back.id, carcassH, pw, backT, 0, null, { x: k * pw, y: baseH, z: 0, w: pw, h: carcassH, d: backT });
-    backPerimeter += 2 * (carcassH + W) + (pieces - 1) * carcassH * 2;
+    for (let k = 0; k < pieces; k++) addPart(pieces > 1 ? 'Back panel (strip)' : 'Back panel', 'back', 'board', back.id, sideH, pw, backT, 0, null, { x: k * pw, y: sideY, z: 0, w: pw, h: sideH, d: backT });
+    backPerimeter += 2 * (sideH + W) + (pieces - 1) * sideH * 2;
   }
 
   /* --------------------------------------------------------------- base */
-  if (u.base === 'plinth' && baseH > 0) {
+  if (u.base === 'plinth' && baseH > 0 && !fridgeFloor) {
     const r = u.plinthRecess;
     const ps = u.plinthSides;
     const xL = ps.left ? r : 0;
@@ -217,7 +227,7 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
     const plinthLegs = 4 + 2 * Math.floor(Math.max(0, W - 1) / 1000);
     addHw('leg', u.legId && acc(u.legId)?.name.toLowerCase().includes('plinth') ? u.legId : null, plinthLegs, 'Plinth legs');
     if (ps.front || ps.left || ps.right) addHw('kick-clip', 'l-clip', Math.ceil(plinthLegs / 2) + (ps.left ? 1 : 0) + (ps.right ? 1 : 0), 'Clips holding the kick boards to the legs');
-  } else if (u.base === 'legs' && baseH > 0) {
+  } else if (u.base === 'legs' && baseH > 0 && !fridgeFloor) {
     const legs = 4 + 2 * Math.floor(Math.max(0, W - 1) / 1000);
     addHw('leg', u.legId, legs, `${legs} legs`);
   }
@@ -487,9 +497,11 @@ export function buildUnit(u: Unit, cat: Catalog, pricing: PricingSettings, ctx: 
         if (a.width > roomW + 5) warnings.push(`Bay ${i + 1}: ${a.name} (${a.width}mm) is wider than the ${Math.round(roomW)}mm space.`);
         if (a.height > roomH + 5) warnings.push(`Bay ${i + 1}: ${a.name} (${a.height}mm) is taller than the ${Math.round(roomH)}mm space.`);
         const aw = Math.min(bw - 4, a.width);
-        const ah = Math.min(sh - 4, a.height);
+        // a fridge in an open housing stands on the floor (the bay's room reaches down past the plinth)
+        const onFloor = fridgeFloor && edges.bottom && a.category === 'fridge';
+        const ah = onFloor ? Math.min(sy + sh - 4, a.height) : Math.min(sh - 4, a.height);
         const integrated = /integrated/i.test(a.variant);
-        applR.push({ applianceId: a.id, ref, color: s.applianceColor ?? null, box: { x: bx + (bw - aw) / 2, y: sy + (sh - ah) / 2, z: Math.max(backT, Dc + ft - a.depth), w: aw, h: ah, d: Math.min(a.depth, Dc + ft - backT), meta: { ref } } });
+        applR.push({ applianceId: a.id, ref, color: s.applianceColor ?? null, box: { x: bx + (bw - aw) / 2, y: onFloor ? 0 : sy + (sh - ah) / 2, z: Math.max(backT, Dc + ft - a.depth), w: aw, h: ah, d: Math.min(a.depth, Dc + ft - backT), meta: { ref } } });
         // fridges stand in an open housing unless you ask for a door; other integrated appliances get one
         if (s.applianceDoor ?? (integrated && a.category !== 'fridge')) {
           makePanel('Appliance door panel', 'wood', fx0, fy0, fw, fh, Dc, { ref, ...hMeta(s, 0) });

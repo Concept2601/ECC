@@ -11,6 +11,18 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '3.2.7',
+    date: '2026-12-09',
+    title: "Raised cabinet over the hood 50\u201385 mm, realistic 3D decor, fridges on the floor",
+    updated: [
+      "Cabinet over the hood: raised 50\u201385 mm (70 mm by default, set it per position in Walls & cabinets); it is that much shorter so its top stays in line, and a slim hood visor fills the raise flush with the cabinets beside it. The kitchen drawing shows it too",
+      "3D decor redrawn with real shapes: shirts, T-shirts, coats, dresses and trousers on wooden hangers with hooks; soft folded stacks and rolled towels on shelves; a stock pot with lid and handles and a frying pan on the hob; plates, a bowl and a mug in the sink with a wire dish rack and glasses on the drainer; place settings with plate, bowl, side plate, knife, fork and glass, and a fruit bowl on islands and counters",
+    ],
+    fixed: [
+      "Fridges in an open fridge housing now stand directly on the floor: the housing's sides and back run to the floor, with no bottom board, kick board or legs under the fridge",
+    ],
+  },
+  {
     version: '3.2.6',
     date: '2026-12-09',
     title: "Stools, marble TV walls, stone counters, raised cabinet over the hood, 3D decor and lighter 3D for 2 GB tablets",

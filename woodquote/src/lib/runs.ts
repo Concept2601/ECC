@@ -16,8 +16,11 @@ export const LEG_LABELS = ['Back wall', 'Right wall', 'Left wall'];
 export type BaseTemplate = 'doors' | 'door' | 'drawers' | 'sink' | 'hob' | 'dishwasher' | 'bin' | 'spice' | 'cornerSquare' | 'cornerL' | 'cornerDiag' | 'cornerBlind' | 'corner' | 'open';
 export type WallTemplate = 'none' | 'doors' | 'door' | 'glass' | 'flap' | 'open' | 'hood' | 'hoodcab';
 
-/** Space left under a wall cabinet raised over a hood (the cabinet gets shorter, its top stays in line). */
-export const HOOD_RAISE = 350;
+/** How far a wall cabinet over a hood is raised (mm, 50–85): it gets that much shorter, its top stays in line. */
+export const HOOD_RAISE = 70;
+export const HOOD_RAISE_MIN = 50;
+export const HOOD_RAISE_MAX = 85;
+export const hoodRaise = (m: { hoodRaise?: number | null }) => Math.min(HOOD_RAISE_MAX, Math.max(HOOD_RAISE_MIN, m.hoodRaise ?? HOOD_RAISE));
 export type TallTemplate = 'pantry' | 'ovenTower' | 'fridge' | 'broom';
 export type GapTemplate = 'fridge' | 'stove' | 'dishwasher' | 'empty';
 
@@ -447,7 +450,7 @@ export function syncRun(run: Run, cat?: Catalog) {
         w.mountHeight = m.wallBottom ?? run.wallBottom;
         // over a hood the cabinet is raised: shorter, with its top in line with the others
         if (m.hoodId && !w.corner) {
-          const raise = Math.min(HOOD_RAISE, w.height - 250);
+          const raise = Math.min(hoodRaise(m), w.height - 250);
           if (raise > 0) {
             w.height -= raise;
             w.mountHeight += raise;
@@ -572,8 +575,8 @@ export function buildRun(run: Run, cat: Catalog, pricing: PricingSettings): RunB
           applCount.set(a.id, (applCount.get(a.id) ?? 0) + 1);
           const bottom = m.wallBottom ?? run.wallBottom;
           const y = bottom + (m.wall ? 0 : (m.wallHeight || run.wallHeight) - a.height);
-          // under a raised cabinet the hood fills the space below it (canopy and a short flue cover)
-          const h = m.wall && !m.wall.corner ? Math.max(120, m.wall.mountHeight - Math.max(run.counterHeight + 550, y)) : a.height;
+          // under a raised cabinet the hood is a slim visor filling the raise, flush with the cabinets beside it
+          const h = m.wall && !m.wall.corner ? Math.max(20, m.wall.mountHeight - Math.max(run.counterHeight + 550, y)) : a.height;
           extraPlacements.push({ place, box: { x: (m.width - a.width) / 2, y: Math.max(run.counterHeight + 550, y), z: 0, w: Math.min(a.width, m.width), h, d: a.depth }, kind: 'appliance', applianceId: a.id, color: run.applianceColor || null });
         }
       }

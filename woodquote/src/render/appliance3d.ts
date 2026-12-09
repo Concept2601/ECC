@@ -379,7 +379,8 @@ function hob(k: Builder, a: Appliance, l: ApplianceLook, b: Box3) {
 
 function hood(k: Builder, a: Appliance, l: ApplianceLook, b: Box3) {
   const m = lookMaterial(l);
-  if (/chimney/i.test(a.variant)) {
+  // a hood in a low space (under a raised wall cabinet) is drawn as a slim visor
+  if (/chimney/i.test(a.variant) && b.h >= 150) {
     // tapered canopy in profile, extruded across the width, with a flue cover above
     const ch = Math.min(220, b.h * 0.35);
     const s = new THREE.Shape();
@@ -402,9 +403,10 @@ function hood(k: Builder, a: Appliance, l: ApplianceLook, b: Box3) {
     for (const t of [0.2, 0.8]) k.cyl(b.x + b.w * t, b.y - 2, b.z + b.d - 40, 18, 1.5, glow('#fefce8'), 'y', 20);
     k.box(b.x + b.w / 2 - 60, b.y + 15, b.z + b.d + 1, 120, 16, 1, glassBlack(), 2, false);
   } else {
-    k.box(b.x, b.y, b.z, b.w, 40, b.d, m, 3);
+    const vh = b.h < 120 ? b.h : 40;
+    k.box(b.x, b.y, b.z, b.w, vh, b.d, m, 3);
     k.box(b.x + 15, b.y - 1, b.z + 15, b.w - 30, 2, b.d - 60, grille(), 0, false);
-    k.box(b.x, b.y, b.z + b.d - 40, b.w, 40, 40, glassBlack(), 3);
+    k.box(b.x, b.y, b.z + b.d - 40, b.w, Math.min(40, vh), 40, glassBlack(), 3);
     for (const t of [0.25, 0.75]) k.cyl(b.x + b.w * t, b.y - 2, b.z + b.d / 2, 14, 1.5, glow('#fefce8'), 'y', 20);
   }
 }

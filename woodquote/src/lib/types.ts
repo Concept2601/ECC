@@ -589,6 +589,8 @@ export interface RunModule {
   base: Unit | null; // base or tall unit
   wall: Unit | null; // hanging unit above a base unit
   hoodId: ID | null; // chimney hood above (instead of / under the wall unit)
+  /** wall cabinet over the hood: how far it is raised (50–85 mm, default 70) */
+  hoodRaise?: number | null;
   gapApplianceId: ID | null; // free standing fridge / stove in a gap
   /** colour / finish of the appliance in the gap (blank = the kitchen's appliance colour) */
   gapColor?: string | null;

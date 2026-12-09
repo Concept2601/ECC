@@ -10,7 +10,7 @@ import Viewer3D from '../components/Viewer3D';
 import ApplianceSelect from '../components/ApplianceSelect';
 import TopApplianceField from '../components/TopApplianceField';
 import { useMoney, useQuoteCalc } from '../hooks';
-import { activeLegs, dropCornerBase, addCornerBase, retypeModule, cornerOwner, setCornerOwner, applyRunMaterials, CUSTOM_KINDS, customModule, ensureLegs, fillerHeight, legRemaining, BASE_TEMPLATES, type CustomKind, type CustomSpec, baseModule, GAP_TEMPLATES, gapModule, LEG_LABELS, legLength, RUN_SHAPE_LABELS, runUnits, setWallTemplate, syncRun, TALL_TEMPLATES, tallModule, WALL_TEMPLATES, type BaseTemplate, type GapTemplate, type TallTemplate, type WallTemplate } from '../lib/runs';
+import { activeLegs, dropCornerBase, addCornerBase, retypeModule, cornerOwner, setCornerOwner, applyRunMaterials, CUSTOM_KINDS, customModule, ensureLegs, fillerHeight, legRemaining, BASE_TEMPLATES, type CustomKind, type CustomSpec, baseModule, GAP_TEMPLATES, gapModule, LEG_LABELS, legLength, RUN_SHAPE_LABELS, runUnits, setWallTemplate, syncRun, TALL_TEMPLATES, tallModule, WALL_TEMPLATES, HOOD_RAISE_MIN, HOOD_RAISE_MAX, hoodRaise, type BaseTemplate, type GapTemplate, type TallTemplate, type WallTemplate } from '../lib/runs';
 import type { Catalog, Run, RunModule, RunShape } from '../lib/types';
 import { useStore } from '../store';
 
@@ -46,8 +46,9 @@ function LegStrip({ run, leg, catalog, selected, onSelect }: { run: Run; leg: nu
             {m.kind === 'tall' && m.base && <rect x={x0} y={Y(m.height || run.tallHeight)} width={m.width} height={m.height || run.tallHeight} fill={front(m.base.frontMaterialId, m.base.frontFinishId)} stroke={stroke} strokeWidth={sw} />}
             {m.kind === 'gap' && <rect x={x0} y={Y(m.height || run.counterHeight + 900)} width={m.width} height={m.height || run.counterHeight + 900} fill="#f5f5f4" stroke={stroke} strokeWidth={sw} strokeDasharray="40 20" />}
             {m.kind === 'filler' && <rect x={x0} y={Y(fillerHeight(m, run, 30))} width={m.width} height={fillerHeight(m, run, 30)} fill={front(firstFront)} stroke={stroke} strokeWidth={sw} />}
-            {m.wall && <rect x={x0} y={Y((m.wallBottom ?? run.wallBottom) + (m.wallHeight || run.wallHeight))} width={m.width} height={m.wallHeight || run.wallHeight} fill={front(m.wall.frontMaterialId, m.wall.frontFinishId)} stroke={stroke} strokeWidth={sw} />}
-            {m.hoodId && <path d={`M${x0 + m.width * 0.15} ${Y((m.wallBottom ?? run.wallBottom) + 100)} h${m.width * 0.7} l-${m.width * 0.2} -${300} h-${m.width * 0.3} z`} fill="#b5b9be" stroke="#555" strokeWidth={4} />}
+            {m.wall && <rect x={x0} y={Y((m.wallBottom ?? run.wallBottom) + (m.wallHeight || run.wallHeight))} width={m.width} height={(m.wallHeight || run.wallHeight) - (m.hoodId ? hoodRaise(m) : 0)} fill={front(m.wall.frontMaterialId, m.wall.frontFinishId)} stroke={stroke} strokeWidth={sw} />}
+            {m.wall && m.hoodId && <rect x={x0 + m.width * 0.04} y={Y((m.wallBottom ?? run.wallBottom) + hoodRaise(m))} width={m.width * 0.92} height={hoodRaise(m)} fill="#b5b9be" stroke="#555" strokeWidth={4} />}
+            {m.hoodId && !m.wall && <path d={`M${x0 + m.width * 0.15} ${Y((m.wallBottom ?? run.wallBottom) + 100)} h${m.width * 0.7} l-${m.width * 0.2} -${300} h-${m.width * 0.3} z`} fill="#b5b9be" stroke="#555" strokeWidth={4} />}
             <text x={x0 + m.width / 2} y={Y(0) + fs * 1.4} fontSize={fs} textAnchor="middle" fill="#57534e">
               {m.width}
             </text>
@@ -611,6 +612,11 @@ export default function RunDesigner() {
                             ))}
                           </select>
                         </Field>
+                        {sel.m.wall && sel.m.hoodId && (
+                          <Field label={`Raise of the cabinet over the hood (${HOOD_RAISE_MIN}–${HOOD_RAISE_MAX} mm)`}>
+                            <NumInput value={hoodRaise(sel.m)} min={HOOD_RAISE_MIN} max={HOOD_RAISE_MAX} suffix="mm" onChange={(v) => up((r) => (findMod(r, sel.m.id)!.m.hoodRaise = Math.min(HOOD_RAISE_MAX, Math.max(HOOD_RAISE_MIN, Math.round(v)))))} />
+                          </Field>
+                        )}
                       </>
                     )}
                     {sel.m.kind === 'tall' && (
